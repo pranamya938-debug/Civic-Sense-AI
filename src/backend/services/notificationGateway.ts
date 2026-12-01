@@ -8,7 +8,7 @@ export const notificationGateway = {
       note:
         ENV.SMTP_HOST || ENV.SMS_WEBHOOK_URL
           ? 'External notification gateway configured.'
-          : 'In-app notifications active in Cloud Firestore. Set SMTP_HOST / SMS_WEBHOOK_URL in .env to enable external Email/SMS delivery.',
+          : 'In-app notifications active in Secure Cloud Database. Set SMTP_HOST / SMS_WEBHOOK_URL in .env to enable external Email/SMS delivery.',
     };
   },
 };

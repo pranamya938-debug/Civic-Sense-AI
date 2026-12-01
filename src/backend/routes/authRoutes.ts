@@ -13,7 +13,7 @@ authRoutes.get('/me', async (req: AuthenticatedRequest, res) => {
   const user = await resolveAuthUser(req);
   if (!user) {
     res.status(req.authFailureStatus || 401).json({
-      error: req.authFailureReason || 'Not authenticated via Firebase Auth.',
+      error: req.authFailureReason || 'Secure Account Authentication required. Please sign in to continue.',
     });
     return;
   }

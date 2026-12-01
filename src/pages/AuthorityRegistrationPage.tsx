@@ -130,10 +130,10 @@ export const AuthorityRegistrationPage: React.FC<AuthorityRegistrationPageProps>
       setOfficialEmail(authEmail);
       setContactNumber(authContact);
       setInfo(
-        'Firebase account created and email verification sent. Complete your municipal employment details below to submit your verification request.'
+        'User Account created and Email Verification sent. Complete your municipal employment details below to submit your verification request.'
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to create Firebase account.');
+      setError(err instanceof Error ? err.message : 'Unable to create User Account.');
     } finally {
       setBusy(false);
     }
@@ -304,7 +304,7 @@ export const AuthorityRegistrationPage: React.FC<AuthorityRegistrationPageProps>
               Request Municipal Authority Access
             </h1>
             <p className="text-sm text-neutral-600 mt-1">
-              Submitting this form registers a verification request in Cloud Firestore. Authority permissions remain disabled until your official email is verified and a Municipal Administrator approves your request.
+              Submitting this form registers a verification request in our Secure Cloud Database. Authority permissions remain disabled until your official email is verified and a Municipal Administrator approves your request.
             </p>
           </div>
 
@@ -322,7 +322,7 @@ export const AuthorityRegistrationPage: React.FC<AuthorityRegistrationPageProps>
           {!user ? (
             <div className="space-y-6">
               <div className="p-4 bg-[#F7F9F8] border border-neutral-200 rounded-xl text-xs text-neutral-700">
-                <span className="font-semibold text-[#0B3B2E]">Step 1 of 2:</span> Authenticate your official account via Google Sign-In or Email & Password so Firebase Authentication can verify your identity and email address.
+                <span className="font-semibold text-[#0B3B2E]">Step 1 of 2:</span> Authenticate your official account via Continue with Google or Account Email & Password so Secure Account Authentication can verify your identity and email address.
               </div>
 
               <button
@@ -331,7 +331,7 @@ export const AuthorityRegistrationPage: React.FC<AuthorityRegistrationPageProps>
                 onClick={() => void handleGoogleIdentity()}
                 className="w-full px-4 py-2.5 text-sm font-semibold bg-[#0B3B2E] text-white rounded-lg hover:bg-[#114B3B] transition-colors disabled:opacity-50 cursor-pointer"
               >
-                Continue with Official Google Account
+                Continue with Google
               </button>
 
               <div className="relative flex items-center justify-center">
@@ -406,7 +406,7 @@ export const AuthorityRegistrationPage: React.FC<AuthorityRegistrationPageProps>
                   disabled={busy}
                   className="w-full px-4 py-2.5 text-sm font-medium bg-[#059669] text-white rounded-lg hover:bg-emerald-700 disabled:opacity-60 cursor-pointer"
                 >
-                  {busy ? 'Creating Firebase Account...' : 'Continue to Authority Verification Form'}
+                  {busy ? 'Creating User Account...' : 'Continue to Authority Verification Form'}
                 </button>
               </form>
 
@@ -427,7 +427,7 @@ export const AuthorityRegistrationPage: React.FC<AuthorityRegistrationPageProps>
               {!user.emailVerified && (
                 <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-lg space-y-2">
                   <div className="text-xs text-amber-950">
-                    <span className="font-semibold">Verify Your Email:</span> A Firebase verification email was sent to{' '}
+                    <span className="font-semibold">Verify Your Email Address:</span> An Email Verification link was sent to{' '}
                     <span className="font-mono">{user.email}</span>. You can submit your employment details now, and click below once you confirm your inbox link.
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -543,7 +543,7 @@ export const AuthorityRegistrationPage: React.FC<AuthorityRegistrationPageProps>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-neutral-800 mb-1.5">
-                    Department (Firestore Catalog)
+                    Department
                   </label>
                   <select
                     required
@@ -553,7 +553,7 @@ export const AuthorityRegistrationPage: React.FC<AuthorityRegistrationPageProps>
                     className="w-full px-3 py-2.5 text-sm border border-neutral-300 rounded-lg bg-white"
                   >
                     {departments.length === 0 ? (
-                      <option value="">Loading departments from Firestore...</option>
+                      <option value="">Loading departments...</option>
                     ) : (
                       departments.map((d) => (
                         <option key={d.id} value={d.id}>
@@ -565,7 +565,7 @@ export const AuthorityRegistrationPage: React.FC<AuthorityRegistrationPageProps>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-neutral-800 mb-1.5">
-                    Assigned Ward (Firestore Catalog)
+                    Assigned Ward
                   </label>
                   <select
                     required
@@ -575,7 +575,7 @@ export const AuthorityRegistrationPage: React.FC<AuthorityRegistrationPageProps>
                     className="w-full px-3 py-2.5 text-sm border border-neutral-300 rounded-lg bg-white"
                   >
                     {wards.length === 0 ? (
-                      <option value="">Loading wards from Firestore...</option>
+                      <option value="">Loading wards...</option>
                     ) : (
                       wards.map((w) => (
                         <option key={w.id} value={w.id}>
@@ -642,7 +642,7 @@ export const AuthorityRegistrationPage: React.FC<AuthorityRegistrationPageProps>
             <li className="flex items-start gap-2">
               <MailCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
               <span>
-                Firebase email verification is mandatory before approval, and alone never grants authority access.
+                Email Verification is mandatory before approval, and alone never grants authority access.
               </span>
             </li>
             <li className="flex items-start gap-2">

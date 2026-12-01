@@ -299,13 +299,13 @@ authorityApplicationRoutes.post('/', requireAuth, async (req: AuthenticatedReque
 
     const dept = departments.find((d) => d.id === departmentId && d.active !== false);
     if (!dept) {
-      res.status(400).json({ error: 'Selected municipal department does not exist in Firestore.' });
+      res.status(400).json({ error: 'Selected municipal department does not exist in Secure Cloud Database.' });
       return;
     }
 
     const ward = wards.find((w) => w.id === wardId && w.active !== false);
     if (!ward) {
-      res.status(400).json({ error: 'Selected ward does not exist in Firestore.' });
+      res.status(400).json({ error: 'Selected ward does not exist in Secure Cloud Database.' });
       return;
     }
 

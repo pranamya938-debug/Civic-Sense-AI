@@ -45,7 +45,7 @@ export const GisExplorerPage: React.FC<{ onOpenAuth?: () => void }> = ({ onOpenA
   if (authLoading) {
     return (
       <div className="max-w-[1380px] mx-auto px-4 sm:px-6 py-12 text-center text-sm text-neutral-500">
-        Verifying Firebase Authentication session...
+        Verifying Secure Account Authentication session...
       </div>
     );
   }
@@ -61,7 +61,7 @@ export const GisExplorerPage: React.FC<{ onOpenAuth?: () => void }> = ({ onOpenA
             Sign In Required for Live GIS Map
           </h1>
           <p className="text-sm text-neutral-600 leading-relaxed">
-            Cloud Firestore security rules protect municipal GIS grievance coordinates and ward records from anonymous public access. Sign in with Firebase Authentication to continue.
+            Security policies protect municipal GIS grievance coordinates and ward records from anonymous public access. Sign in with Secure Account Authentication to continue.
           </p>
           {onOpenAuth && (
             <button
@@ -107,7 +107,7 @@ export const GisExplorerPage: React.FC<{ onOpenAuth?: () => void }> = ({ onOpenA
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <div className="text-xs font-medium text-emerald-700">
-            Live OpenStreetMap GIS · Synchronized with Cloud Firestore
+            Live OpenStreetMap GIS · Synchronized with Secure Cloud Database
           </div>
           <h1 className="text-2xl sm:text-3xl font-display font-bold text-[#0B3B2E] mt-1">
             Geographic Grievance Map & Ward Density
@@ -200,7 +200,7 @@ export const GisExplorerPage: React.FC<{ onOpenAuth?: () => void }> = ({ onOpenA
           />
           <p className="text-xs text-neutral-500 mt-2 flex items-center gap-1.5">
             <Layers className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-            Displaying live WGS84 complaint coordinates persisted in Cloud Firestore.
+            Displaying live WGS84 complaint coordinates persisted in Secure Cloud Database.
           </p>
         </div>
 

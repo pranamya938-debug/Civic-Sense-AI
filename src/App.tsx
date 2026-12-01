@@ -262,7 +262,7 @@ const CivicSenseShell: React.FC = () => {
         <div className="min-h-[60vh] flex flex-col items-center justify-center px-4 text-center space-y-3">
           <div className="w-8 h-8 border-2 border-[#0B3B2E] border-t-transparent rounded-full animate-spin" />
           <div className="text-sm font-medium text-[#0B3B2E]">
-            Verifying Firebase Authentication and Firestore role...
+            Verifying Secure Account Authentication and Account Role...
           </div>
         </div>
       );

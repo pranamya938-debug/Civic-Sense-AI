@@ -56,7 +56,7 @@ export const ProfilePage: React.FC = () => {
       <div className="bg-white border border-neutral-200 rounded-xl p-6 sm:p-8 space-y-6">
         <div>
           <div className="text-xs font-medium text-emerald-700">
-            Account Profile · Firebase Authentication & Cloud Firestore
+            Account Profile · Secure Account Authentication & Account Role
           </div>
           <h1 className="text-2xl font-display font-bold text-[#0B3B2E] mt-1">{user.displayName}</h1>
           <div className="text-xs font-mono text-neutral-500 mt-1">
@@ -66,7 +66,7 @@ export const ProfilePage: React.FC = () => {
 
         {saved && (
           <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm rounded-lg">
-            Profile settings saved to Cloud Firestore.
+            Profile settings saved to Secure Cloud Database.
           </div>
         )}
         {error && (

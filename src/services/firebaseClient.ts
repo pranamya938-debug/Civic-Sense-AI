@@ -162,7 +162,7 @@ function mapFirebaseAuthError(err: unknown): Error {
   const code = (err as { code?: string })?.code || '';
   if (code === 'auth/operation-not-allowed') {
     return new Error(
-      'Email/Password sign-in is not yet enabled in Firebase Console (Authentication -> Sign-in method). Please enable Email/Password there, or use Continue with Google.'
+      'Email/Password sign-in is currently unavailable for this account method. Please contact an administrator or use Continue with Google.'
     );
   }
   if (code === 'auth/email-already-in-use') {
@@ -177,11 +177,28 @@ function mapFirebaseAuthError(err: unknown): Error {
   if (code === 'auth/popup-closed-by-user') {
     return new Error('Google Sign-In popup was closed before completing authentication.');
   }
-  return err instanceof Error ? err : new Error(String(err));
+  if (code === 'auth/invalid-email') {
+    return new Error('Please enter a valid Account Email address.');
+  }
+  if (code === 'auth/user-disabled') {
+    return new Error('This User Account has been disabled. Please contact an administrator.');
+  }
+  if (code === 'auth/too-many-requests') {
+    return new Error('Too many authentication attempts. Please wait a moment and try again.');
+  }
+  if (code === 'auth/network-request-failed') {
+    return new Error('Network error during authentication. Please check your connection and try again.');
+  }
+  if (code === 'auth/requires-recent-login') {
+    return new Error('Your session has expired. Please sign in again.');
+  }
+  const rawMessage = err instanceof Error ? err.message : String(err);
+  const sanitized = rawMessage.replace(/firebase:\s*error/gi, 'Authentication Error').replace(/firebase/gi, 'Authentication');
+  return new Error(sanitized || 'Authentication Error: Unable to complete request.');
 }
 
 export async function signInWithGoogleFirebase() {
-  if (!auth) throw new Error('Firebase Authentication is not configured.');
+  if (!auth) throw new Error('Secure Account Authentication is not configured.');
   try {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
@@ -192,7 +209,7 @@ export async function signInWithGoogleFirebase() {
 }
 
 export async function signInWithEmailFirebase(email: string, password: string) {
-  if (!auth) throw new Error('Firebase Authentication is not configured.');
+  if (!auth) throw new Error('Secure Account Authentication is not configured.');
   try {
     return await signInWithEmailAndPassword(auth, email.trim(), password);
   } catch (err) {
@@ -205,7 +222,7 @@ export async function registerWithEmailFirebase(
   password: string,
   displayName: string
 ) {
-  if (!auth) throw new Error('Firebase Authentication is not configured.');
+  if (!auth) throw new Error('Secure Account Authentication is not configured.');
   try {
     const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
     await updateFirebaseAuthProfile(cred.user, { displayName: displayName.trim().slice(0, 120) });
@@ -216,7 +233,7 @@ export async function registerWithEmailFirebase(
 }
 
 export async function resetPasswordFirebase(email: string) {
-  if (!auth) throw new Error('Firebase Authentication is not configured.');
+  if (!auth) throw new Error('Secure Account Authentication is not configured.');
   try {
     await sendPasswordResetEmail(auth, email.trim());
   } catch (err) {
@@ -225,8 +242,12 @@ export async function resetPasswordFirebase(email: string) {
 }
 
 export async function sendEmailVerificationFirebase(): Promise<void> {
-  if (!auth?.currentUser) throw new Error('No signed-in Firebase user found.');
-  await sendEmailVerification(auth.currentUser);
+  if (!auth?.currentUser) throw new Error('No signed-in User Account found.');
+  try {
+    await sendEmailVerification(auth.currentUser);
+  } catch (err) {
+    throw mapFirebaseAuthError(err);
+  }
 }
 
 export async function reloadFirebaseUser(): Promise<FirebaseUser | null> {
@@ -260,7 +281,7 @@ export async function ensureUserProfileInFirestore(
   overrides?: { displayName?: string; wardId?: string; phone?: string; accountStatus?: AccountStatus },
   options?: { allowAutoProvision?: boolean }
 ): Promise<UserProfile> {
-  if (!db) throw new Error('Cloud Firestore is not initialized.');
+  if (!db) throw new Error('Secure Cloud Database is not initialized.');
 
   const userPath = `users/${fbUser.uid}`;
   const privatePath = `users/${fbUser.uid}/private/info`;
@@ -291,7 +312,7 @@ export async function ensureUserProfileInFirestore(
       const canProvision = Boolean(options?.allowAutoProvision || isBootstrapAdmin || hasAdminRegistry);
       if (!canProvision) {
         throw new AccountAccessError(
-          'No active role profile was found for this account in Cloud Firestore. Please complete Citizen Registration or Request Authority Access.'
+          'No active Account Role profile was found for this User Account in Secure Cloud Database. Please complete Citizen Registration or Request Authority Access.'
         );
       }
       const initialRole: UserRole = isBootstrapAdmin || hasAdminRegistry ? 'admin' : 'citizen';
@@ -411,7 +432,7 @@ export async function updateUserProfileInFirestore(
   patch: { displayName?: string; wardId?: string; phone?: string },
   currentRole?: UserRole
 ): Promise<UserProfile> {
-  if (!db) throw new Error('Cloud Firestore is not initialized.');
+  if (!db) throw new Error('Secure Cloud Database is not initialized.');
   const userRef = doc(db, 'users', uid);
   const privateRef = doc(db, 'users', uid, 'private', 'info');
 

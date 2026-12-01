@@ -220,7 +220,7 @@ export const AuthorityDashboard: React.FC = () => {
 
       <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-sm text-neutral-500">Loading Cloud Firestore queue...</div>
+          <div className="p-8 text-center text-sm text-neutral-500">Loading Secure Cloud Database queue...</div>
         ) : filtered.length === 0 ? (
           <div className="p-8 text-center text-sm text-neutral-500">No complaints match your filters.</div>
         ) : (

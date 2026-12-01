@@ -36,7 +36,7 @@ gisRoutes.get(
         geoJsonNotice:
           req.user!.role === 'authority'
             ? 'Displaying WGS84 markers scoped to your authorized department or ward.'
-            : 'Coordinates are real WGS84 points stored in Cloud Firestore.',
+            : 'Coordinates are real WGS84 points stored in Secure Cloud Database.',
       });
     } catch (err) {
       next(err);
@@ -67,7 +67,7 @@ gisRoutes.get('/wards', requireAuth, async (req: AuthenticatedRequest, res, next
       departments,
       isDemoBoundaryDataset: true,
       notice:
-        'Displaying live Cloud Firestore ward metadata (with municipal reference boundaries).',
+        'Displaying live ward metadata from Secure Cloud Database (with municipal reference boundaries).',
     });
   } catch (err) {
     next(err);

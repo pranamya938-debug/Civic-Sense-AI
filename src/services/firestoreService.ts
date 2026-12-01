@@ -647,7 +647,7 @@ export async function submitComplaintToFirestore(params: {
   citizenConfirmedCategory?: boolean;
   duplicates: DuplicateCandidate[];
 }): Promise<ComplaintRecord> {
-  if (!db) throw new Error('Cloud Firestore is not initialized.');
+  if (!db) throw new Error('Secure Cloud Database is not initialized.');
 
   const id = `CS-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}`;
   const complaintPayload: Record<string, unknown> = {
@@ -795,7 +795,7 @@ export async function assignComplaintInFirestore(params: {
   actor: UserProfile;
   remarks?: string;
 }): Promise<void> {
-  if (!db) throw new Error('Cloud Firestore is not initialized.');
+  if (!db) throw new Error('Secure Cloud Database is not initialized.');
   const { complaint, department, officerUid, officerName, actor, remarks } = params;
   const previousStatus = complaint.status;
   const nextStatus: ComplaintStatus =
@@ -875,7 +875,7 @@ export async function updateComplaintStatusInFirestore(params: {
   resolutionNotes?: string;
   actor: UserProfile;
 }): Promise<void> {
-  if (!db) throw new Error('Cloud Firestore is not initialized.');
+  if (!db) throw new Error('Secure Cloud Database is not initialized.');
   const { complaint, status, priority, remarks, resolutionNotes, actor } = params;
   const previousStatus = complaint.status;
   const remarkText = (
@@ -955,7 +955,7 @@ export async function reviewDuplicateMatchInFirestore(
   reviewStatus: 'confirmed_duplicate' | 'dismissed',
   actor: UserProfile
 ): Promise<void> {
-  if (!db) throw new Error('Cloud Firestore is not initialized.');
+  if (!db) throw new Error('Secure Cloud Database is not initialized.');
   const batch = writeBatch(db);
   batch.update(doc(db, 'duplicate_matches', match.id), {
     reviewStatus,
@@ -985,7 +985,7 @@ export async function updateUserByAdminInFirestore(
   patch: { role?: UserRole; active?: boolean; departmentId?: string; wardId?: string },
   actor: UserProfile
 ): Promise<void> {
-  if (!db) throw new Error('Cloud Firestore is not initialized.');
+  if (!db) throw new Error('Secure Cloud Database is not initialized.');
   const normalizedRole = patch.role ? normalizeUserRole(patch.role) : undefined;
   const userPatch: Record<string, unknown> = { updatedAt: serverTimestamp() };
   if (normalizedRole) userPatch.role = normalizedRole;
@@ -1022,7 +1022,7 @@ export async function createDepartmentInFirestore(
   input: { name: string; code: string; leadOfficer?: string },
   actor: UserProfile
 ): Promise<void> {
-  if (!db) throw new Error('Cloud Firestore is not initialized.');
+  if (!db) throw new Error('Secure Cloud Database is not initialized.');
   const id = `dept_${Date.now().toString(36)}`;
   const batch = writeBatch(db);
   batch.set(doc(db, 'departments', id), {
@@ -1057,7 +1057,7 @@ export async function createWardInFirestore(
   input: { name: string; zone: string; centerLat: number; centerLng: number },
   actor: UserProfile
 ): Promise<void> {
-  if (!db) throw new Error('Cloud Firestore is not initialized.');
+  if (!db) throw new Error('Secure Cloud Database is not initialized.');
   const id = `ward_${Date.now().toString(36)}`;
   const batch = writeBatch(db);
   batch.set(doc(db, 'wards', id), {
@@ -1090,7 +1090,7 @@ export async function createWardInFirestore(
 }
 
 export async function syncReferenceCatalogToFirestore(actor: UserProfile): Promise<void> {
-  if (!db) throw new Error('Cloud Firestore is not initialized.');
+  if (!db) throw new Error('Secure Cloud Database is not initialized.');
   const existingDepts = await Promise.all(
     MUNICIPAL_DEPARTMENTS.map((dept) => getDoc(doc(db!, 'departments', dept.id)))
   );
@@ -1154,7 +1154,7 @@ export async function syncReferenceCatalogToFirestore(actor: UserProfile): Promi
     action: 'REFERENCE_CATALOG_SYNCED',
     targetType: 'department',
     targetId: 'municipal_catalog',
-    details: 'Synchronized standard municipal departments and wards into Cloud Firestore.',
+    details: 'Synchronized standard municipal departments and wards into Secure Cloud Database.',
     createdAt: serverTimestamp(),
   });
   try {

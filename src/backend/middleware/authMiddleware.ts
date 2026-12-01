@@ -69,20 +69,20 @@ export async function resolveAuthUser(req: AuthenticatedRequest): Promise<UserPr
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) {
     req.authFailureStatus = 401;
-    req.authFailureReason = 'Firebase authentication required. Please sign in to continue.';
+    req.authFailureReason = 'Secure Account Authentication required. Please sign in to continue.';
     return null;
   }
   const token = header.slice('Bearer '.length).trim();
   if (!token) {
     req.authFailureStatus = 401;
-    req.authFailureReason = 'Firebase authentication required. Please sign in to continue.';
+    req.authFailureReason = 'Secure Account Authentication required. Please sign in to continue.';
     return null;
   }
 
   const fbUser = await verifyFirebaseIdToken(token);
   if (!fbUser) {
     req.authFailureStatus = 401;
-    req.authFailureReason = 'Invalid or expired Firebase session. Please sign in again.';
+    req.authFailureReason = 'Your session has expired. Please sign in again.';
     return null;
   }
 
@@ -129,7 +129,7 @@ export async function resolveAuthUser(req: AuthenticatedRequest): Promise<UserPr
 
     if (!userDoc && !isBootstrapAdmin && !adminDoc) {
       req.authFailureStatus = 403;
-      req.authFailureReason = 'User role record is missing in Cloud Firestore.';
+      req.authFailureReason = 'Account Role record is missing in Secure Cloud Database.';
       return null;
     }
 
@@ -178,7 +178,7 @@ export async function resolveAuthUser(req: AuthenticatedRequest): Promise<UserPr
   } catch (err) {
     req.authFailureStatus = 403;
     req.authFailureReason =
-      err instanceof Error ? err.message : 'Unable to verify Firestore role record.';
+      err instanceof Error ? err.message : 'Unable to verify Account Role record.';
     return null;
   }
 
@@ -212,7 +212,7 @@ export async function requireAuth(
   const user = await resolveAuthUser(req);
   if (!user) {
     res.status(req.authFailureStatus || 401).json({
-      error: req.authFailureReason || 'Firebase authentication required. Please sign in to continue.',
+      error: req.authFailureReason || 'Secure Account Authentication required. Please sign in to continue.',
     });
     return;
   }
@@ -259,7 +259,7 @@ export function requireDeveloperAccess(
   next: NextFunction
 ): void {
   if (!req.user) {
-    res.status(401).json({ error: 'Firebase authentication required.' });
+    res.status(401).json({ error: 'Secure Account Authentication required.' });
     return;
   }
   if (!isDeveloperAuthorized(req.user, req.emailVerified)) {

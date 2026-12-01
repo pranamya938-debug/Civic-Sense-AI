@@ -301,7 +301,7 @@ export const ComplaintDetailsModal: React.FC<ComplaintDetailsModalProps> = ({
                 <h4 className="text-xs font-semibold text-neutral-500 mb-2">Status & Officer Activity History</h4>
                 <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
                   {updates.length === 0 ? (
-                    <div className="text-xs text-neutral-500">Initial submission recorded in Cloud Firestore.</div>
+                    <div className="text-xs text-neutral-500">Initial submission recorded in Secure Cloud Database.</div>
                   ) : (
                     updates.map((u) => (
                       <div key={u.id} className="border border-neutral-200 rounded-lg p-3 text-xs">

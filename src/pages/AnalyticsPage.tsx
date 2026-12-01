@@ -67,7 +67,7 @@ export const AnalyticsPage: React.FC<{ onOpenAuth?: () => void }> = ({ onOpenAut
   if (authLoading) {
     return (
       <div className="max-w-[1380px] mx-auto px-4 sm:px-6 py-12 text-center text-sm text-neutral-500">
-        Verifying Firebase Authentication session...
+        Verifying Secure Account Authentication session...
       </div>
     );
   }
@@ -83,7 +83,7 @@ export const AnalyticsPage: React.FC<{ onOpenAuth?: () => void }> = ({ onOpenAut
             Sign In Required for City Analytics
           </h1>
           <p className="text-sm text-neutral-600 leading-relaxed">
-            Cloud Firestore security rules protect live grievance analytics, department performance, and ward distributions from unauthenticated access. Sign in with Firebase Authentication to continue.
+            Security policies protect live grievance analytics, department performance, and ward distributions from unauthenticated access. Sign in with Secure Account Authentication to continue.
           </p>
           {onOpenAuth && (
             <button
@@ -135,7 +135,7 @@ export const AnalyticsPage: React.FC<{ onOpenAuth?: () => void }> = ({ onOpenAut
     <div className="max-w-[1380px] mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div>
         <div className="text-xs font-medium text-emerald-700">
-          Computed Live from Cloud Firestore Grievance Records
+          Computed Live from Secure Cloud Database Grievance Records
         </div>
         <h1 className="text-2xl sm:text-3xl font-display font-bold text-[#0B3B2E] mt-1">
           Civic Analytics & Performance Reporting

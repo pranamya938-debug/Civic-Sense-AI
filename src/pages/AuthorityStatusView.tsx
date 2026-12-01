@@ -73,11 +73,11 @@ export const AuthorityStatusView: React.FC<AuthorityStatusViewProps> = ({
       const verified = await refreshEmailVerification();
       if (verified) {
         setNotice(
-          'Official email address verified in Firebase Authentication and synced to your application.'
+          'Your account has been successfully verified and synced to your application.'
         );
       } else {
         setNotice(
-          'Email is not verified yet in Firebase Authentication. Please open the verification link sent to your inbox and try again.'
+          'Your email address is not verified yet. Please open the verification link sent to your inbox and try again.'
         );
       }
     } catch (err) {
@@ -159,12 +159,12 @@ export const AuthorityStatusView: React.FC<AuthorityStatusViewProps> = ({
               </div>
               <h1 className="text-2xl font-display font-bold text-[#0B3B2E] mt-1">
                 {effectiveStatus === 'email_unverified'
-                  ? 'Verify Your Official Email Address'
-                  : 'Your authority access request is awaiting administrator verification.'}
+                  ? 'Verify Your Email Address'
+                  : 'Your account is awaiting approval.'}
               </h1>
               <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
                 {effectiveStatus === 'email_unverified'
-                  ? 'Your account is assigned to the Municipal Authority role, but Firebase email verification must be completed before accessing municipal complaint queues.'
+                  ? 'Your account is assigned to the Municipal Authority role, but Email Verification must be completed before accessing municipal complaint queues.'
                   : 'For municipal governance security, authority privileges are activated only after an Administrator verifies your employment credentials and official email address.'}
               </p>
             </div>
@@ -177,7 +177,7 @@ export const AuthorityStatusView: React.FC<AuthorityStatusViewProps> = ({
               <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
               <div className="text-xs text-amber-950 leading-relaxed">
                 <span className="font-semibold">Email Verification Required:</span> Your official email (
-                <span className="font-mono">{user.email}</span>) is not yet verified in Firebase Authentication. Verify your email before an Administrator can approve and activate your authority account.
+                <span className="font-mono">{user.email}</span>) has not completed Email Verification yet. Verify your email before an Administrator can approve and activate your authority account.
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">

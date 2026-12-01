@@ -52,7 +52,7 @@ export const SystemDashboard: React.FC = () => {
           <Lock className="w-8 h-8 text-red-700 mx-auto" />
           <h1 className="text-xl font-display font-bold text-[#0B3B2E]">Access Denied</h1>
           <p className="text-sm text-neutral-600">
-            Restricted system console access requires an authorized system-level Firestore role.
+            Restricted system console access requires an authorized system-level Account Role.
           </p>
         </div>
       </div>
@@ -83,7 +83,7 @@ export const SystemDashboard: React.FC = () => {
         <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-1.5">
           <div className="flex items-center gap-2 text-xs font-semibold text-neutral-500">
             <Database className="w-4 h-4 text-[#0B3B2E]" />
-            Cloud Firestore Database
+            Secure Cloud Database
           </div>
           <div className="text-sm font-mono font-semibold text-[#0B3B2E]">
             {status?.environment.firebaseProjectId || 'Verifying...'}

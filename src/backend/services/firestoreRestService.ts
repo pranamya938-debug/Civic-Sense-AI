@@ -112,7 +112,7 @@ export async function firestoreGetDoc<T = Record<string, unknown>>(
   idToken: string
 ): Promise<T | null> {
   if (!idToken) {
-    throw new ApiError(401, `Authenticated Firebase ID token is required to read ${docPath}.`);
+    throw new ApiError(401, `Authenticated session token is required to read ${docPath}.`);
   }
   const res = await fetch(`${getBaseUrl()}/${docPath}`, {
     headers: {
@@ -122,7 +122,7 @@ export async function firestoreGetDoc<T = Record<string, unknown>>(
   if (res.status === 404) return null;
   if (!res.ok) {
     const body = await res.text();
-    throw new ApiError(res.status, `Firestore GET ${docPath} failed (${res.status}): ${body}`);
+    throw new ApiError(res.status, `Database read ${docPath} failed (${res.status}): ${body}`);
   }
   const json = (await res.json()) as { name?: string; fields?: Record<string, FirestoreValue> };
   return decodeDocument<T>(json);
@@ -137,7 +137,7 @@ export async function firestoreListCollection<T = Record<string, unknown>>(
   if (!idToken) {
     throw new ApiError(
       401,
-      `Authenticated Firebase ID token is required to query ${collectionPath}.`
+      `Authenticated session token is required to query ${collectionPath}.`
     );
   }
 
@@ -188,7 +188,7 @@ export async function firestoreListCollection<T = Record<string, unknown>>(
   if (!res.ok) {
     if (res.status === 404) return [];
     const body = await res.text();
-    throw new ApiError(res.status, `Firestore LIST ${collectionPath} failed (${res.status}): ${body}`);
+    throw new ApiError(res.status, `Database query ${collectionPath} failed (${res.status}): ${body}`);
   }
 
   const rows = (await res.json()) as Array<{
@@ -210,7 +210,7 @@ export interface BatchWriteOp {
 
 export async function firestoreCommitBatch(ops: BatchWriteOp[], idToken: string): Promise<void> {
   if (!idToken) {
-    throw new ApiError(401, 'Authenticated Firebase ID token is required for Firestore writes.');
+    throw new ApiError(401, 'Authenticated session token is required for database writes.');
   }
   const root = getDatabaseRoot();
   const writes = ops.map((op) => {
@@ -260,6 +260,6 @@ export async function firestoreCommitBatch(ops: BatchWriteOp[], idToken: string)
 
   if (!res.ok) {
     const body = await res.text();
-    throw new ApiError(res.status, `Firestore commit failed (${res.status}): ${body}`);
+    throw new ApiError(res.status, `Database commit failed (${res.status}): ${body}`);
   }
 }

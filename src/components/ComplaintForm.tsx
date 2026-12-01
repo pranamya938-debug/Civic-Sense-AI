@@ -1004,7 +1004,7 @@ export const ComplaintForm: React.FC<ComplaintFormProps> = ({ wards, onSubmitted
           className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#0B3B2E] text-white rounded-lg hover:bg-[#114B3B] transition-colors disabled:opacity-60 cursor-pointer"
         >
           {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-          {submitting ? 'Saving to Firestore...' : 'Submit Grievance'}
+          {submitting ? 'Saving to Secure Cloud Database...' : 'Submit Grievance'}
         </button>
       </div>
     </form>

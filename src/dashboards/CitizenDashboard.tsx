@@ -86,7 +86,7 @@ export const CitizenDashboard: React.FC<{ initialInspectId?: string | null }> = 
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="text-xs font-medium text-emerald-700">
-            Citizen Grievance Portal · Live Cloud Firestore Sync
+            Citizen Grievance Portal · Live Secure Cloud Database Sync
           </div>
           <h1 className="text-2xl sm:text-3xl font-display font-bold text-[#0B3B2E] mt-1">
             Welcome, {user?.displayName}
@@ -156,7 +156,7 @@ export const CitizenDashboard: React.FC<{ initialInspectId?: string | null }> = 
           wards={wards}
           onSubmitted={(created) => {
             setBanner(
-              `Complaint ${created.id} saved to Cloud Firestore under "${created.category}" (${created.priority} priority).`
+              `Complaint ${created.id} saved to Secure Cloud Database under "${created.category}" (${created.priority} priority).`
             );
             setTab('list');
           }}
@@ -191,7 +191,7 @@ export const CitizenDashboard: React.FC<{ initialInspectId?: string | null }> = 
           </div>
 
           {loading ? (
-            <div className="p-8 text-center text-sm text-neutral-500">Loading grievances from Cloud Firestore...</div>
+            <div className="p-8 text-center text-sm text-neutral-500">Loading grievances from Secure Cloud Database...</div>
           ) : filtered.length === 0 ? (
             <div className="p-10 text-center space-y-3">
               <p className="text-sm text-neutral-600">

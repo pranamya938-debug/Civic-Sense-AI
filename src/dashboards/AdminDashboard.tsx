@@ -303,7 +303,7 @@ export const AdminDashboard: React.FC = () => {
     if (!user) return;
     setConfirmAction({
       title: `Change Role for ${targetUser.displayName}`,
-      description: `Reassign ${targetUser.email || targetUser.uid} from ${targetUser.role} to ${nextRole}. Recorded in Cloud Firestore audit logs.`,
+      description: `Reassign ${targetUser.email || targetUser.uid} from ${targetUser.role} to ${nextRole}. Recorded in Secure Cloud Database audit logs.`,
       confirmLabel: 'Confirm Role Change',
       run: async () => {
         const token = await getToken();
@@ -358,7 +358,7 @@ export const AdminDashboard: React.FC = () => {
   const handleSyncReferenceCatalog = async () => {
     if (!user) return;
     await syncReferenceCatalogToFirestore(user);
-    setSyncNotice('Standard municipal departments and wards synchronized to Cloud Firestore.');
+    setSyncNotice('Standard municipal departments and wards synchronized to Secure Cloud Database.');
   };
 
   const handleCreateDept = async (e: React.FormEvent) => {
@@ -404,7 +404,7 @@ export const AdminDashboard: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="text-xs font-medium text-emerald-700">
-            Platform Governance & Oversight · Cloud Firestore
+            Platform Governance & Oversight · Secure Cloud Database
           </div>
           <h1 className="text-2xl sm:text-3xl font-display font-bold text-[#0B3B2E] mt-1">
             Administrator Control Center
@@ -416,7 +416,7 @@ export const AdminDashboard: React.FC = () => {
           className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#0B3B2E] bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 cursor-pointer self-start"
         >
           <RefreshCw className="w-3.5 h-3.5" />
-          Sync Municipal Departments & Wards to Firestore
+          Sync Municipal Departments & Wards to Secure Cloud Database
         </button>
       </div>
 
@@ -506,7 +506,7 @@ export const AdminDashboard: React.FC = () => {
               </button>
             </div>
             {complaints.length === 0 ? (
-              <p className="text-sm text-neutral-500">No civic complaints stored in Cloud Firestore yet.</p>
+              <p className="text-sm text-neutral-500">No civic complaints stored in Secure Cloud Database yet.</p>
             ) : (
               <div className="divide-y divide-neutral-100">
                 {complaints.slice(0, 6).map((c) => (
@@ -592,7 +592,7 @@ export const AdminDashboard: React.FC = () => {
         <div className="bg-white border border-neutral-200 rounded-xl overflow-x-auto">
           {complaints.length === 0 ? (
             <div className="p-8 text-center text-sm text-neutral-500">
-              No civic complaints stored in Cloud Firestore yet.
+              No civic complaints stored in Secure Cloud Database yet.
             </div>
           ) : (
             <table className="w-full text-left text-sm">
@@ -857,7 +857,7 @@ export const AdminDashboard: React.FC = () => {
                           disabled={isBusy || !app.emailVerified}
                           title={
                             !app.emailVerified
-                              ? 'Official email must be verified in Firebase Authentication before approval'
+                              ? 'Official email must complete Email Verification before approval'
                               : 'Approve and activate Municipal Authority role'
                           }
                           onClick={() => void handleApproveApplication(app)}
@@ -907,7 +907,7 @@ export const AdminDashboard: React.FC = () => {
 
                       {!app.emailVerified && app.status === 'pending_verification' && (
                         <span className="text-xs text-amber-800">
-                          Awaiting applicant email verification in Firebase Authentication before approval.
+                          Awaiting applicant Email Verification before approval.
                         </span>
                       )}
                     </div>

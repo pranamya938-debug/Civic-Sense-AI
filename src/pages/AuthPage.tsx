@@ -94,7 +94,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     setBusy(true);
     try {
       await sendPasswordReset(email);
-      setInfo('Password reset link sent via Firebase Authentication. Please check your inbox.');
+      setInfo('Password reset link sent. Please check your inbox.');
       setTab('login');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Password reset failed.');
@@ -148,11 +148,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         <div className="lg:col-span-7 bg-white border border-neutral-200 rounded-xl p-6 sm:p-8">
           <div className="mb-6">
             <div className="text-xs font-medium text-emerald-700">
-              Firebase Authentication · Automatic Role Routing
+              Secure Account Authentication · Automatic Role Routing
             </div>
             <h1 className="text-2xl font-display font-bold text-[#0B3B2E] mt-1">
               {tab === 'register'
-                ? 'Create Your Citizen Account'
+                ? 'Create Account'
                 : tab === 'authority_login'
                 ? 'Municipal Authority Sign In'
                 : tab === 'reset'
@@ -162,7 +162,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             <p className="text-sm text-neutral-600 mt-1">
               {tab === 'authority_login'
                 ? 'Sign in with your verified municipal account. Only administrator-approved authorities with verified emails gain officer console access.'
-                : 'Credentials are managed securely by Firebase Authentication, and your dashboard is determined strictly by your verified Cloud Firestore role.'}
+                : 'Credentials are managed through Secure Account Authentication, and your dashboard is determined strictly by your verified Account Role.'}
             </p>
           </div>
 
@@ -257,7 +257,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               <form onSubmit={handleLoginSubmit} className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-neutral-800 mb-1.5">
-                    {tab === 'authority_login' ? 'Official Email Address' : 'Email Address'}
+                    {tab === 'authority_login' ? 'Official Email Address' : 'Account Email'}
                   </label>
                   <input
                     type="email"
@@ -323,7 +323,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-neutral-800 mb-1.5">Email Address</label>
+                <label className="block text-sm font-medium text-neutral-800 mb-1.5">Account Email</label>
                 <input
                   type="email"
                   required
@@ -376,7 +376,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium bg-[#059669] text-white rounded-lg hover:bg-emerald-700 transition-colors disabled:opacity-60 cursor-pointer"
               >
                 <UserPlus className="w-4 h-4" />
-                {busy ? 'Creating Account...' : 'Create Citizen Account'}
+                {busy ? 'Creating Account...' : 'Create Account'}
               </button>
             </form>
           )}
@@ -400,7 +400,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium border border-[#0B3B2E] text-[#0B3B2E] rounded-lg hover:bg-emerald-50 cursor-pointer"
               >
                 <KeyRound className="w-4 h-4" />
-                Send Firebase Password Reset Email
+                Send Password Reset Link
               </button>
             </form>
           )}
@@ -413,7 +413,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               Verified Access Controls
             </h2>
             <p className="text-xs text-neutral-600 mt-1 leading-relaxed">
-              Workspace selection is disabled. Upon sign-in, CivicSense AI reads your verified Cloud Firestore role and routes you directly to your assigned dashboard.
+              Workspace selection is disabled. Upon sign-in, CivicSense AI reads your verified Account Role and routes you directly to your assigned dashboard.
             </p>
           </div>
 

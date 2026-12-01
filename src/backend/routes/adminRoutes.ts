@@ -110,7 +110,7 @@ adminRoutes.patch(
       };
       const target = await firestoreGetDoc<UserProfile>(`users/${req.params.uid}`, token);
       if (!target) {
-        res.status(404).json({ error: 'User not found in Cloud Firestore.' });
+        res.status(404).json({ error: 'User not found in Secure Cloud Database.' });
         return;
       }
 
@@ -248,17 +248,17 @@ adminRoutes.post(
       ]);
 
       if (!app) {
-        res.status(404).json({ error: 'Authority application not found in Cloud Firestore.' });
+        res.status(404).json({ error: 'Authority application not found in Secure Cloud Database.' });
         return;
       }
       if (!targetUser) {
-        res.status(404).json({ error: 'Applicant user profile not found in Cloud Firestore.' });
+        res.status(404).json({ error: 'Applicant user profile not found in Secure Cloud Database.' });
         return;
       }
       if (!app.emailVerified) {
         res.status(400).json({
           error:
-            'Applicant official email address is not yet verified in Firebase Authentication. Email verification is required before activating an authority account.',
+            'Applicant official email address has not completed Email Verification. Email Verification is required before activating an authority account.',
         });
         return;
       }
@@ -489,7 +489,7 @@ adminRoutes.post(
         firestoreGetDoc<UserProfile>(`users/${targetUid}`, token),
       ]);
       if (!targetUser) {
-        res.status(404).json({ error: 'Target user not found in Cloud Firestore.' });
+        res.status(404).json({ error: 'Target user not found in Secure Cloud Database.' });
         return;
       }
 
