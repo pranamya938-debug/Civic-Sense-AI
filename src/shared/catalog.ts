@@ -295,3 +295,90 @@ export function computeAnalyticsOverview(
     dailyTrend,
   };
 }
+
+export const WARD_BOUNDARY_RADIUS_METERS = 3500;
+
+export function haversineDistanceMeters(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number
+): number {
+  const R = 6371000;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export interface WardValidationResult {
+  nearestWard: Ward | null;
+  nearestDistanceMeters: number;
+  selectedWard: Ward | null;
+  selectedDistanceMeters: number | null;
+  withinNearestBoundary: boolean;
+  matchesNearestWard: boolean;
+  recommendedWardId: string;
+}
+
+export function validateWardForCoordinates(
+  lat: number,
+  lng: number,
+  selectedWardId: string | undefined,
+  wards: Ward[]
+): WardValidationResult {
+  const activeWards = wards.filter((w) => w.active !== false);
+  if (activeWards.length === 0) {
+    return {
+      nearestWard: null,
+      nearestDistanceMeters: 0,
+      selectedWard: null,
+      selectedDistanceMeters: null,
+      withinNearestBoundary: false,
+      matchesNearestWard: true,
+      recommendedWardId: selectedWardId || 'ward_14',
+    };
+  }
+
+  let nearestWard = activeWards[0];
+  let nearestDistanceMeters = haversineDistanceMeters(
+    lat,
+    lng,
+    nearestWard.centerLat,
+    nearestWard.centerLng
+  );
+
+  for (const w of activeWards.slice(1)) {
+    const dist = haversineDistanceMeters(lat, lng, w.centerLat, w.centerLng);
+    if (dist < nearestDistanceMeters) {
+      nearestWard = w;
+      nearestDistanceMeters = dist;
+    }
+  }
+
+  const selectedWard = activeWards.find((w) => w.id === selectedWardId) || null;
+  const selectedDistanceMeters = selectedWard
+    ? haversineDistanceMeters(lat, lng, selectedWard.centerLat, selectedWard.centerLng)
+    : null;
+
+  const withinNearestBoundary = nearestDistanceMeters <= WARD_BOUNDARY_RADIUS_METERS;
+  const matchesNearestWard = Boolean(
+    selectedWard &&
+      (selectedWard.id === nearestWard.id ||
+        (selectedDistanceMeters !== null && selectedDistanceMeters <= WARD_BOUNDARY_RADIUS_METERS))
+  );
+
+  return {
+    nearestWard,
+    nearestDistanceMeters: Math.round(nearestDistanceMeters),
+    selectedWard,
+    selectedDistanceMeters:
+      selectedDistanceMeters !== null ? Math.round(selectedDistanceMeters) : null,
+    withinNearestBoundary,
+    matchesNearestWard,
+    recommendedWardId: nearestWard.id,
+  };
+}

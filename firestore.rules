@@ -220,7 +220,8 @@ service cloud.firestore {
       data.keys().hasOnly([
         'id', 'citizenId', 'citizenName', 'title', 'description',
         'category', 'priority', 'status', 'photoUrl', 'latitude', 'longitude',
-        'address', 'wardId', 'assignedDepartmentId', 'assignedAuthorityId',
+        'address', 'wardId', 'locationMethod', 'locationConfirmedAt',
+        'assignedDepartmentId', 'assignedAuthorityId',
         'assignedAuthorityName', 'resolutionNotes', 'aiSource', 'aiLabel',
         'aiExplanation', 'aiDetectedCategory', 'aiDetectedProblem',
         'aiImageDescription', 'aiImageSeverity', 'aiSuggestedDepartment',
@@ -249,6 +250,8 @@ service cloud.firestore {
       data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
       data.address is string && data.address.size() >= 2 && data.address.size() <= 280 &&
       (!data.keys().hasAny(['wardId']) || (data.wardId is string && data.wardId.size() <= 64)) &&
+      (!data.keys().hasAny(['locationMethod']) || data.locationMethod in ['gps', 'map', 'manual']) &&
+      (!data.keys().hasAny(['locationConfirmedAt']) || (data.locationConfirmedAt is string && data.locationConfirmedAt.size() <= 64)) &&
       (!data.keys().hasAny(['assignedDepartmentId']) || (data.assignedDepartmentId is string && data.assignedDepartmentId.size() <= 64)) &&
       (!data.keys().hasAny(['assignedAuthorityId']) || (data.assignedAuthorityId is string && data.assignedAuthorityId.size() <= 128)) &&
       (!data.keys().hasAny(['assignedAuthorityName']) || (data.assignedAuthorityName is string && data.assignedAuthorityName.size() <= 120)) &&

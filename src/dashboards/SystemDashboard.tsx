@@ -12,7 +12,18 @@ interface SystemStatusPayload {
   mlService: {
     configuredUrl: string | null;
     pythonServiceReachable: boolean;
+    statusLabel?: 'Connected' | 'Disconnected';
     activeMode: string;
+    classificationModeLabel?: 'Trained Model' | 'Baseline Heuristic';
+    lastCheckedAt?: string;
+    errorDetail?: string | null;
+  };
+  geminiVision?: {
+    available: boolean;
+    statusLabel: 'Available' | 'Unavailable';
+    model: string;
+    lastCheckedAt: string;
+    errorDetail: string | null;
   };
   environment: {
     nodeEnv: string;
@@ -96,16 +107,20 @@ export const SystemDashboard: React.FC = () => {
         <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-1.5">
           <div className="flex items-center gap-2 text-xs font-semibold text-neutral-500">
             <Activity className="w-4 h-4 text-emerald-700" />
-            ML Classifier Pipeline
+            ML & Vision Pipeline
           </div>
           <div className="text-sm font-semibold text-[#0B3B2E]">
-            {status?.mlService.activeMode || 'Baseline Classifier'}
+            ML Service: {status?.mlService.statusLabel || (status?.mlService.pythonServiceReachable ? 'Connected' : 'Disconnected')} ·{' '}
+            {status?.mlService.classificationModeLabel || 'Baseline Heuristic'}
           </div>
-          <div className="text-xs text-neutral-500">
-            {status?.mlService.pythonServiceReachable
-              ? 'Python FastAPI ML connected'
-              : 'ML service disconnected (baseline heuristic active)'}
+          <div className="text-xs text-neutral-600">
+            Gemini Vision: {status?.geminiVision ? status.geminiVision.statusLabel : 'Checking...'}
           </div>
+          {status?.mlService.lastCheckedAt && (
+            <div className="text-[11px] font-mono text-neutral-500">
+              Checked {new Date(status.mlService.lastCheckedAt).toLocaleTimeString()}
+            </div>
+          )}
         </div>
 
         <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-1.5">

@@ -158,6 +158,8 @@
         "longitude": { "type": "number" },
         "address": { "type": "string", "minLength": 2, "maxLength": 280 },
         "wardId": { "type": "string", "maxLength": 64 },
+        "locationMethod": { "type": "string", "enum": ["gps", "map", "manual"] },
+        "locationConfirmedAt": { "type": "string", "maxLength": 64 },
         "assignedDepartmentId": { "type": "string", "maxLength": 64 },
         "assignedAuthorityId": { "type": "string", "maxLength": 128 },
         "assignedAuthorityName": { "type": "string", "maxLength": 120 },

@@ -13,7 +13,7 @@ import {
 } from '../services/firestoreRestService.ts';
 import { mlService } from '../services/mlService.ts';
 import { haversineMeters } from '../services/baselineClassifier.ts';
-import { MUNICIPAL_DEPARTMENTS, MUNICIPAL_WARDS } from '../../shared/catalog.ts';
+import { MUNICIPAL_DEPARTMENTS, MUNICIPAL_WARDS, validateWardForCoordinates } from '../../shared/catalog.ts';
 import {
   CIVIC_CATEGORIES,
   COMPLAINT_STATUSES,
@@ -24,6 +24,7 @@ import {
   ComplaintUpdate,
   Department,
   ImageQuality,
+  LocationSelectionMethod,
   Ward,
 } from '../../shared/types.ts';
 
@@ -43,6 +44,8 @@ interface RawComplaintDoc {
   longitude: number;
   address: string;
   wardId?: string;
+  locationMethod?: LocationSelectionMethod;
+  locationConfirmedAt?: string;
   assignedDepartmentId?: string;
   assignedAuthorityId?: string;
   assignedAuthorityName?: string;
@@ -80,6 +83,11 @@ function hydrateComplaint(raw: RawComplaintDoc, departments: Department[]): Comp
     longitude: Number(raw.longitude),
     address: raw.address,
     wardId: raw.wardId || 'ward_14',
+    locationMethod:
+      raw.locationMethod === 'gps' || raw.locationMethod === 'map' || raw.locationMethod === 'manual'
+        ? raw.locationMethod
+        : undefined,
+    locationConfirmedAt: raw.locationConfirmedAt,
     assignedDepartmentId: raw.assignedDepartmentId,
     assignedAuthorityId: raw.assignedAuthorityId,
     assignedAuthorityName: raw.assignedAuthorityName,
@@ -274,6 +282,8 @@ complaintRoutes.post(
         address,
         wardId,
         useAiSuggestedCategory,
+        locationMethod,
+        locationConfirmedAt,
       } = req.body as {
         title?: string;
         description?: string;
@@ -284,6 +294,8 @@ complaintRoutes.post(
         address?: string;
         wardId?: string;
         useAiSuggestedCategory?: boolean;
+        locationMethod?: LocationSelectionMethod;
+        locationConfirmedAt?: string;
       };
 
       if (!title || title.trim().length < 4) {
@@ -299,8 +311,21 @@ complaintRoutes.post(
         return;
       }
 
-      const lat = typeof latitude === 'number' && !Number.isNaN(latitude) ? latitude : 12.9784;
-      const lng = typeof longitude === 'number' && !Number.isNaN(longitude) ? longitude : 77.6408;
+      if (
+        typeof latitude !== 'number' ||
+        typeof longitude !== 'number' ||
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        (latitude === 0 && longitude === 0)
+      ) {
+        res.status(400).json({
+          error: 'Valid GPS or map coordinates are required. Please pinpoint the location before submitting.',
+        });
+        return;
+      }
+
+      const lat = latitude;
+      const lng = longitude;
 
       if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
         res.status(400).json({ error: 'Invalid GPS coordinates.' });
@@ -359,8 +384,13 @@ complaintRoutes.post(
     );
 
     const id = `CS-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}`;
+    const wardValidation = validateWardForCoordinates(lat, lng, wardId, wards);
     const resolvedWardId =
-      wardId && wards.some((w) => w.id === wardId) ? wardId : inferNearestWard(lat, lng, wards);
+      wardValidation.withinNearestBoundary && !wardValidation.matchesNearestWard
+        ? wardValidation.recommendedWardId
+        : wardId && wards.some((w) => w.id === wardId)
+          ? wardId
+          : wardValidation.recommendedWardId;
 
     const complaintDoc: Record<string, unknown> = {
       id,
@@ -380,6 +410,12 @@ complaintRoutes.post(
       aiLabel: aiPrediction.modelLabel.slice(0, 120),
       aiExplanation: aiPrediction.explanation.slice(0, 500),
     };
+    if (locationMethod === 'gps' || locationMethod === 'map' || locationMethod === 'manual') {
+      complaintDoc.locationMethod = locationMethod;
+    }
+    if (typeof locationConfirmedAt === 'string' && locationConfirmedAt.trim()) {
+      complaintDoc.locationConfirmedAt = locationConfirmedAt.trim().slice(0, 64);
+    }
     if (photoUrl) complaintDoc.photoUrl = photoUrl.slice(0, 500);
 
     // Step 1: Create complaint document so exists() rules evaluate cleanly in step 2

@@ -240,15 +240,50 @@ async function sleep(ms: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+let lastVisionCheckedAt: string | null = null;
+let lastVisionErrorDetail: string | null = null;
+let lastVisionFatalAvailabilityError = false;
+
 export function isGeminiVisionConfigured(): boolean {
   return Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 0);
 }
 
+export function getGeminiVisionHealth(): {
+  available: boolean;
+  configured: boolean;
+  model: string;
+  lastCheckedAt: string;
+  errorDetail: string | null;
+} {
+  const configured = isGeminiVisionConfigured();
+  const checkedAt = lastVisionCheckedAt || new Date().toISOString();
+  if (!configured) {
+    return {
+      available: false,
+      configured: false,
+      model: GEMINI_VISION_MODEL,
+      lastCheckedAt: checkedAt,
+      errorDetail: 'GEMINI_API_KEY is not configured on the server.',
+    };
+  }
+  return {
+    available: !lastVisionFatalAvailabilityError,
+    configured: true,
+    model: GEMINI_VISION_MODEL,
+    lastCheckedAt: checkedAt,
+    errorDetail: lastVisionErrorDetail,
+  };
+}
+
 export async function analyzeCivicImage(imageDataUrl: string): Promise<ImageAnalysisResult> {
   const { mimeType, base64Data } = parseImageDataUrl(imageDataUrl);
+  lastVisionCheckedAt = new Date().toISOString();
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
+    lastVisionFatalAvailabilityError = true;
+    lastVisionErrorDetail =
+      'GEMINI_API_KEY is not configured on the server. Multimodal image verification is unavailable.';
     throw new GeminiVisionServiceError(
       'GEMINI_API_KEY is not configured on the server. Multimodal image verification is unavailable.',
       503,
@@ -400,15 +435,30 @@ Provide concise, factual visible_evidence observations strictly grounded in pixe
         await sleep(600);
         continue;
       }
-      throw classifyGeminiError(err);
+      const classified = classifyGeminiError(err);
+      lastVisionErrorDetail = classified.message;
+      lastVisionFatalAvailabilityError =
+        classified.code === 'GEMINI_NOT_CONFIGURED' ||
+        classified.code === 'GEMINI_AUTH_ERROR' ||
+        classified.code === 'GEMINI_BILLING_REQUIRED' ||
+        classified.code === 'GEMINI_MODEL_NOT_FOUND';
+      throw classified;
     }
   }
 
   if (lastError) {
-    throw classifyGeminiError(lastError);
+    const classified = classifyGeminiError(lastError);
+    lastVisionErrorDetail = classified.message;
+    lastVisionFatalAvailabilityError =
+      classified.code === 'GEMINI_NOT_CONFIGURED' ||
+      classified.code === 'GEMINI_AUTH_ERROR' ||
+      classified.code === 'GEMINI_BILLING_REQUIRED' ||
+      classified.code === 'GEMINI_MODEL_NOT_FOUND';
+    throw classified;
   }
 
   if (!rawText) {
+    lastVisionErrorDetail = 'Gemini returned an empty response during image analysis.';
     throw new GeminiVisionServiceError(
       'Gemini returned an empty response during image analysis.',
       502,
@@ -493,6 +543,9 @@ Provide concise, factual visible_evidence observations strictly grounded in pixe
     relevanceStatus === 'unrelated'
       ? 'Not Applicable'
       : String(parsed.suggested_department || dept.name).trim().slice(0, 120);
+
+  lastVisionErrorDetail = null;
+  lastVisionFatalAvailabilityError = false;
 
   return {
     is_civic_issue: isCivicIssue,

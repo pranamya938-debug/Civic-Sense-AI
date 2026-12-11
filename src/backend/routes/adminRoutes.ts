@@ -12,6 +12,7 @@ import {
   firestoreListCollection,
 } from '../services/firestoreRestService.ts';
 import { mlService } from '../services/mlService.ts';
+import { getGeminiVisionHealth } from '../services/geminiVisionService.ts';
 import { ENV } from '../config/env.ts';
 import {
   MUNICIPAL_CATEGORIES,
@@ -890,7 +891,10 @@ adminRoutes.get(
   requireDeveloperAccess,
   async (req: AuthenticatedRequest, res, next) => {
     try {
-      const mlHealth = await mlService.getHealth();
+      const [mlHealth, geminiHealth] = await Promise.all([
+        mlService.getHealth(),
+        Promise.resolve(getGeminiVisionHealth()),
+      ]);
       res.json({
         service: 'CivicSense AI System Runtime',
         actorUid: req.user!.uid,
@@ -898,7 +902,20 @@ adminRoutes.get(
         mlService: {
           configuredUrl: mlHealth.configuredUrl ? 'Configured (server-side)' : null,
           pythonServiceReachable: mlHealth.pythonServiceReachable,
+          statusLabel: mlHealth.pythonServiceReachable ? 'Connected' : 'Disconnected',
           activeMode: mlHealth.activeMode,
+          classificationModeLabel: mlHealth.pythonServiceReachable
+            ? 'Trained Model'
+            : 'Baseline Heuristic',
+          lastCheckedAt: mlHealth.lastCheckedAt,
+          errorDetail: mlHealth.errorDetail,
+        },
+        geminiVision: {
+          available: geminiHealth.available,
+          statusLabel: geminiHealth.available ? 'Available' : 'Unavailable',
+          model: geminiHealth.model,
+          lastCheckedAt: geminiHealth.lastCheckedAt,
+          errorDetail: geminiHealth.errorDetail,
         },
         environment: {
           nodeEnv: ENV.NODE_ENV,

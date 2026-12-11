@@ -40,8 +40,20 @@ interface DeveloperDiagnostics {
   mlService: {
     configured: boolean;
     pythonServiceReachable: boolean;
+    statusLabel: 'Connected' | 'Disconnected';
     activeMode: string;
+    classificationModeLabel: 'Trained Model' | 'Baseline Heuristic';
     modelLabel: string;
+    lastCheckedAt: string;
+    errorDetail: string | null;
+  };
+  geminiVision: {
+    available: boolean;
+    statusLabel: 'Available' | 'Unavailable';
+    configured: boolean;
+    model: string;
+    lastCheckedAt: string;
+    errorDetail: string | null;
   };
   notifications: {
     inAppFirestoreActive: boolean;
@@ -148,11 +160,13 @@ export const DeveloperConsolePage: React.FC = () => {
     { method: 'POST', path: '/api/ai/priority', auth: 'Public / Helper', desc: 'Estimate complaint priority with transparent explanation' },
     { method: 'POST', path: '/api/ai/duplicate-check', auth: 'Citizen / Authority / Admin', desc: 'Spatial Haversine + lexical Jaccard duplicate scan scoped to caller permissions' },
     { method: 'POST', path: '/api/ai/route', auth: 'Public / Helper', desc: 'Recommend responsible municipal department' },
-    { method: 'GET', path: '/api/ai/status', auth: 'Authenticated', desc: 'Inspect ML service reachability, Gemini vision readiness, and active mode' },
+    { method: 'GET', path: '/api/ai/status', auth: 'Admin / System', desc: 'Inspect ML service reachability, Gemini vision readiness, and active mode' },
     { method: 'GET/POST', path: '/api/complaints', auth: 'Citizen / Authority / Admin', desc: 'Cloud Firestore complaint REST API with role and department/ward scoping' },
     { method: 'PATCH', path: '/api/complaints/:id/status', auth: 'Authority (Scoped) / Admin', desc: 'Status transition, audit log & citizen notification' },
     { method: 'PATCH', path: '/api/complaints/:id/assign', auth: 'Authority (Scoped) / Admin', desc: 'Department & officer assignment + GIS marker synchronization' },
     { method: 'GET', path: '/api/gis/complaints', auth: 'Authority (Scoped) / Admin', desc: 'Sanitized WGS84 markers from Firestore filtered by category/priority/ward' },
+    { method: 'GET', path: '/api/gis/geocode', auth: 'Authenticated', desc: 'Throttled & cached OpenStreetMap Nominatim forward address search' },
+    { method: 'GET', path: '/api/gis/reverse-geocode', auth: 'Authenticated', desc: 'Throttled & cached OpenStreetMap Nominatim reverse geocoding' },
     { method: 'GET', path: '/api/analytics/overview', auth: 'Authority (Scoped) / Admin', desc: 'Live category, ward, department, and daily trend metrics' },
     { method: 'GET/PATCH', path: '/api/admin/*', auth: 'Admin (Scoped exceptions)', desc: 'User roles, department/ward provisioning, duplicate review, and audit logs' },
     { method: 'GET/POST', path: '/api/authority-applications/*', auth: 'Authenticated / Owner', desc: 'Submit authority verification request, upload private verification doc, sync Firebase emailVerified' },
@@ -279,24 +293,77 @@ export const DeveloperConsolePage: React.FC = () => {
         <div className="bg-white border border-neutral-200 rounded-xl p-6 space-y-2">
           <div className="flex items-center gap-2 font-semibold text-[#0B3B2E]">
             <Cpu className="w-4 h-4 text-emerald-700" />
-            ML Service Configuration
+            ML & Vision Diagnostics
           </div>
-          <p className="text-xs text-neutral-600 leading-relaxed">
-            Mode:{' '}
-            <span className="font-mono font-semibold text-[#0B3B2E]">
-              {diagnostics?.mlService.activeMode || 'checking...'}
-            </span>
-            <br />
-            FastAPI Reachable:{' '}
-            <span className="font-semibold">
-              {diagnostics?.mlService.pythonServiceReachable ? 'Yes (Connected)' : 'No (Baseline Fallback Active)'}
-            </span>
-            <br />
-            Optional `ML_SERVICE_URL` configured:{' '}
-            <span className="font-mono">{diagnostics?.mlService.configured ? 'true' : 'false'}</span>
-          </p>
+          <div className="text-xs text-neutral-600 leading-relaxed space-y-1">
+            <div>
+              ML Service:{' '}
+              <span
+                className={`font-semibold ${
+                  diagnostics?.mlService.pythonServiceReachable
+                    ? 'text-emerald-700'
+                    : 'text-amber-800'
+                }`}
+              >
+                {diagnostics
+                  ? diagnostics.mlService.statusLabel
+                  : 'Checking...'}
+              </span>
+            </div>
+            <div>
+              Classification Mode:{' '}
+              <span className="font-semibold text-[#0B3B2E]">
+                {diagnostics ? diagnostics.mlService.classificationModeLabel : 'Checking...'}
+              </span>
+            </div>
+            <div>
+              Gemini Vision:{' '}
+              <span
+                className={`font-semibold ${
+                  diagnostics?.geminiVision.available ? 'text-emerald-700' : 'text-red-700'
+                }`}
+              >
+                {diagnostics ? diagnostics.geminiVision.statusLabel : 'Checking...'}
+              </span>{' '}
+              {diagnostics?.geminiVision.model && (
+                <span className="font-mono text-[11px] text-neutral-500">
+                  ({diagnostics.geminiVision.model})
+                </span>
+              )}
+            </div>
+            <div>
+              Last health check:{' '}
+              <span className="font-mono text-[#0B3B2E]">
+                {diagnostics?.mlService.lastCheckedAt
+                  ? new Date(diagnostics.mlService.lastCheckedAt).toLocaleString()
+                  : 'Checking...'}
+              </span>
+            </div>
+          </div>
         </div>
       </div>
+
+      {/* ML & Vision Technical Error Details */}
+      {diagnostics &&
+        (diagnostics.mlService.errorDetail || diagnostics.geminiVision.errorDetail) && (
+          <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-5 space-y-2 text-xs">
+            <div className="font-semibold text-[#0B3B2E]">
+              Administrator ML & Vision Service Diagnostic Notes
+            </div>
+            {diagnostics.mlService.errorDetail && (
+              <div className="text-amber-950">
+                <span className="font-semibold">ML Service Detail:</span>{' '}
+                {diagnostics.mlService.errorDetail}
+              </div>
+            )}
+            {diagnostics.geminiVision.errorDetail && (
+              <div className="text-red-900">
+                <span className="font-semibold">Gemini Vision Detail:</span>{' '}
+                {diagnostics.geminiVision.errorDetail}
+              </div>
+            )}
+          </div>
+        )}
 
       {/* Live System Diagnostics */}
       <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden">

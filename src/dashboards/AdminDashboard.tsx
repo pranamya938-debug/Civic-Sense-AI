@@ -82,8 +82,18 @@ export const AdminDashboard: React.FC = () => {
   const [aiStatus, setAiStatus] = useState<{
     configuredUrl: string | null;
     pythonServiceReachable: boolean;
+    statusLabel?: 'Connected' | 'Disconnected';
+    classificationModeLabel?: 'Trained Model' | 'Baseline Heuristic';
     activeMode: string;
-    limitationNotice?: string | null;
+    lastCheckedAt?: string;
+    errorDetail?: string | null;
+    geminiVision?: {
+      available: boolean;
+      statusLabel: 'Available' | 'Unavailable';
+      model: string;
+      lastCheckedAt: string;
+      errorDetail: string | null;
+    };
   } | null>(null);
 
   const [selectedComplaint, setSelectedComplaint] = useState<ComplaintRecord | null>(null);
@@ -119,8 +129,18 @@ export const AdminDashboard: React.FC = () => {
     apiRequest<{
       configuredUrl: string | null;
       pythonServiceReachable: boolean;
+      statusLabel?: 'Connected' | 'Disconnected';
+      classificationModeLabel?: 'Trained Model' | 'Baseline Heuristic';
       activeMode: string;
-      limitationNotice?: string | null;
+      lastCheckedAt?: string;
+      errorDetail?: string | null;
+      geminiVision?: {
+        available: boolean;
+        statusLabel: 'Available' | 'Unavailable';
+        model: string;
+        lastCheckedAt: string;
+        errorDetail: string | null;
+      };
     }>('/api/ai/status')
       .then(setAiStatus)
       .catch(() => setAiStatus(null));
@@ -1174,29 +1194,69 @@ export const AdminDashboard: React.FC = () => {
       {tab === 'ai_duplicates' && (
         <div className="space-y-6">
           <div className="bg-white border border-neutral-200 rounded-xl p-6 space-y-4">
-            <h3 className="text-base font-display font-semibold text-[#0B3B2E]">Python FastAPI ML Service Status</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-display font-semibold text-[#0B3B2E]">
+                ML & Vision Service Diagnostics
+              </h3>
+              {aiStatus?.lastCheckedAt && (
+                <span className="text-xs font-mono text-neutral-500">
+                  Last health check: {new Date(aiStatus.lastCheckedAt).toLocaleString()}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-sm">
               <div className="border border-neutral-200 rounded-lg p-4">
-                <div className="text-xs text-neutral-500">Active Classifier</div>
-                <div className="font-semibold text-[#0B3B2E] mt-1">{aiStatus?.activeMode || 'Checking...'}</div>
+                <div className="text-xs text-neutral-500">ML Service</div>
+                <div
+                  className={`font-semibold mt-1 ${
+                    aiStatus?.pythonServiceReachable ? 'text-emerald-700' : 'text-amber-800'
+                  }`}
+                >
+                  {aiStatus
+                    ? aiStatus.statusLabel ||
+                      (aiStatus.pythonServiceReachable ? 'Connected' : 'Disconnected')
+                    : 'Checking...'}
+                </div>
+              </div>
+              <div className="border border-neutral-200 rounded-lg p-4">
+                <div className="text-xs text-neutral-500">Classification Mode</div>
+                <div className="font-semibold text-[#0B3B2E] mt-1">
+                  {aiStatus
+                    ? aiStatus.classificationModeLabel ||
+                      (aiStatus.pythonServiceReachable ? 'Trained Model' : 'Baseline Heuristic')
+                    : 'Checking...'}
+                </div>
+              </div>
+              <div className="border border-neutral-200 rounded-lg p-4">
+                <div className="text-xs text-neutral-500">Gemini Vision</div>
+                <div
+                  className={`font-semibold mt-1 ${
+                    aiStatus?.geminiVision?.available ? 'text-emerald-700' : 'text-red-700'
+                  }`}
+                >
+                  {aiStatus?.geminiVision ? aiStatus.geminiVision.statusLabel : 'Checking...'}
+                </div>
               </div>
               <div className="border border-neutral-200 rounded-lg p-4">
                 <div className="text-xs text-neutral-500">Configured Endpoint</div>
                 <div className="font-mono text-xs text-neutral-700 mt-1">
-                  {aiStatus?.configuredUrl || 'Not configured (ML_SERVICE_URL unset)'}
-                </div>
-              </div>
-              <div className="border border-neutral-200 rounded-lg p-4">
-                <div className="text-xs text-neutral-500">Trained Model Connection</div>
-                <div className="font-semibold text-neutral-800 mt-1">
-                  {aiStatus?.pythonServiceReachable ? 'Connected to Python FastAPI' : 'Unavailable (Baseline Heuristic Active)'}
+                  {aiStatus?.configuredUrl || 'Not configured'}
                 </div>
               </div>
             </div>
-            {aiStatus?.limitationNotice && (
-              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
-                {aiStatus.limitationNotice}
-              </p>
+            {(aiStatus?.errorDetail || aiStatus?.geminiVision?.errorDetail) && (
+              <div className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-1">
+                {aiStatus.errorDetail && (
+                  <div>
+                    <strong>ML Service Detail:</strong> {aiStatus.errorDetail}
+                  </div>
+                )}
+                {aiStatus.geminiVision?.errorDetail && (
+                  <div>
+                    <strong>Gemini Vision Detail:</strong> {aiStatus.geminiVision.errorDetail}
+                  </div>
+                )}
+              </div>
             )}
           </div>
 

@@ -30,6 +30,7 @@ import {
   DuplicateMatchRecord,
   ImageAnalysisResult,
   ImageQuality,
+  LocationSelectionMethod,
   UserProfile,
   UserRole,
   Ward,
@@ -72,6 +73,11 @@ function hydrateComplaint(
     longitude: Number(d.longitude || 0),
     address: (d.address as string) || '',
     wardId: (d.wardId as string) || 'ward_14',
+    locationMethod:
+      d.locationMethod === 'gps' || d.locationMethod === 'map' || d.locationMethod === 'manual'
+        ? d.locationMethod
+        : undefined,
+    locationConfirmedAt: d.locationConfirmedAt as string | undefined,
     assignedDepartmentId: deptId,
     assignedAuthorityId: d.assignedAuthorityId as string | undefined,
     assignedAuthorityName: d.assignedAuthorityName as string | undefined,
@@ -641,6 +647,8 @@ export async function submitComplaintToFirestore(params: {
   wardId: string;
   latitude: number;
   longitude: number;
+  locationMethod?: LocationSelectionMethod;
+  locationConfirmedAt?: string;
   photoUrl?: string;
   aiPrediction: AiPredictionResult;
   imageAnalysis?: ImageAnalysisResult | null;
@@ -670,6 +678,13 @@ export async function submitComplaintToFirestore(params: {
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
+
+  if (params.locationMethod) {
+    complaintPayload.locationMethod = params.locationMethod;
+  }
+  if (params.locationConfirmedAt) {
+    complaintPayload.locationConfirmedAt = params.locationConfirmedAt.slice(0, 64);
+  }
 
   if (params.photoUrl && params.photoUrl.length <= 500) {
     complaintPayload.photoUrl = params.photoUrl;
@@ -778,6 +793,8 @@ export async function submitComplaintToFirestore(params: {
     longitude: params.longitude,
     address: params.address.trim(),
     wardId: params.wardId,
+    locationMethod: params.locationMethod,
+    locationConfirmedAt: params.locationConfirmedAt,
     assignedDepartmentId: params.aiPrediction.recommendedDepartmentId,
     aiPrediction: params.aiPrediction,
     potentialDuplicates: params.duplicates,

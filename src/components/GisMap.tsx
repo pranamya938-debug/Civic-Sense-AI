@@ -25,6 +25,7 @@ interface GisMapProps {
   selectedId?: string | null;
   pickLocationMode?: boolean;
   pickedCoords?: { lat: number; lng: number } | null;
+  viewportCenter?: { lat: number; lng: number } | null;
   onPickLocation?: (lat: number, lng: number) => void;
   onSelectComplaint?: (id: string) => void;
 }
@@ -36,6 +37,21 @@ const PRIORITY_COLORS: Record<ComplaintPriority, string> = {
   Low: '#0B3B2E',
 };
 
+function createDraggablePinIcon(): L.DivIcon {
+  return L.divIcon({
+    className: '',
+    html: `<div style="position:relative;width:32px;height:40px;display:flex;align-items:flex-start;justify-content:center;cursor:grab;">
+      <svg width="32" height="40" viewBox="0 0 32 40" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter:drop-shadow(0 3px 6px rgba(11,59,46,0.35))">
+        <path d="M16 1C7.716 1 1 7.716 1 16C1 26.8 14.3 38.2 15.1 38.88C15.62 39.32 16.38 39.32 16.9 38.88C17.7 38.2 31 26.8 31 16C31 7.716 24.284 1 16 1Z" fill="#0B3B2E" stroke="#FFFFFF" stroke-width="2"/>
+        <circle cx="16" cy="15.5" r="5.5" fill="#10B981" stroke="#FFFFFF" stroke-width="2"/>
+      </svg>
+    </div>`,
+    iconSize: [32, 40],
+    iconAnchor: [16, 39],
+    tooltipAnchor: [0, -34],
+  });
+}
+
 export const GisMap: React.FC<GisMapProps> = ({
   complaints,
   wards = [],
@@ -46,26 +62,31 @@ export const GisMap: React.FC<GisMapProps> = ({
   selectedId,
   pickLocationMode = false,
   pickedCoords,
+  viewportCenter,
   onPickLocation,
   onSelectComplaint,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
-  const pickMarkerRef = useRef<L.CircleMarker | null>(null);
+  const pickMarkerRef = useRef<L.Marker | null>(null);
+  const onPickLocationRef = useRef(onPickLocation);
+  onPickLocationRef.current = onPickLocation;
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
     const initialCenter: [number, number] = pickedCoords
       ? [pickedCoords.lat, pickedCoords.lng]
+      : viewportCenter
+      ? [viewportCenter.lat, viewportCenter.lng]
       : complaints.length > 0
       ? [complaints[0].latitude, complaints[0].longitude]
       : [12.9716, 77.5946];
 
     const map = L.map(containerRef.current, {
       center: initialCenter,
-      zoom: 12,
+      zoom: pickedCoords ? 16 : 12,
       scrollWheelZoom: true,
     });
 
@@ -82,6 +103,7 @@ export const GisMap: React.FC<GisMapProps> = ({
       map.remove();
       mapRef.current = null;
       layerRef.current = null;
+      pickMarkerRef.current = null;
     };
   }, []);
 
@@ -90,8 +112,11 @@ export const GisMap: React.FC<GisMapProps> = ({
     if (!map) return;
 
     const handleClick = (e: L.LeafletMouseEvent) => {
-      if (pickLocationMode && onPickLocation) {
-        onPickLocation(Number(e.latlng.lat.toFixed(6)), Number(e.latlng.lng.toFixed(6)));
+      if (pickLocationMode && onPickLocationRef.current) {
+        onPickLocationRef.current(
+          Number(e.latlng.lat.toFixed(6)),
+          Number(e.latlng.lng.toFixed(6))
+        );
       }
     };
 
@@ -99,28 +124,56 @@ export const GisMap: React.FC<GisMapProps> = ({
     return () => {
       map.off('click', handleClick);
     };
-  }, [pickLocationMode, onPickLocation]);
+  }, [pickLocationMode]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !pickLocationMode || pickedCoords || !viewportCenter) return;
+    map.setView([viewportCenter.lat, viewportCenter.lng], Math.min(map.getZoom(), 13), {
+      animate: true,
+    });
+  }, [viewportCenter, pickedCoords, pickLocationMode]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    if (pickMarkerRef.current) {
-      pickMarkerRef.current.remove();
-      pickMarkerRef.current = null;
-    }
-    if (pickedCoords) {
-      const marker = L.circleMarker([pickedCoords.lat, pickedCoords.lng], {
-        radius: 9,
-        color: '#0B3B2E',
-        weight: 3,
-        fillColor: '#10B981',
-        fillOpacity: 0.9,
-      }).addTo(map);
-      marker.bindTooltip(`Selected GPS: ${pickedCoords.lat.toFixed(4)}, ${pickedCoords.lng.toFixed(4)}`);
-      pickMarkerRef.current = marker;
-      if (pickLocationMode) {
-        map.panTo([pickedCoords.lat, pickedCoords.lng]);
+
+    if (!pickedCoords) {
+      if (pickMarkerRef.current) {
+        pickMarkerRef.current.remove();
+        pickMarkerRef.current = null;
       }
+      return;
+    }
+
+    if (pickMarkerRef.current) {
+      pickMarkerRef.current.setLatLng([pickedCoords.lat, pickedCoords.lng]);
+      pickMarkerRef.current.setTooltipContent(
+        `Pinned: ${pickedCoords.lat.toFixed(5)}, ${pickedCoords.lng.toFixed(5)}`
+      );
+    } else {
+      const marker = L.marker([pickedCoords.lat, pickedCoords.lng], {
+        draggable: pickLocationMode,
+        icon: createDraggablePinIcon(),
+      }).addTo(map);
+      marker.bindTooltip(
+        pickLocationMode
+          ? `Pinned: ${pickedCoords.lat.toFixed(5)}, ${pickedCoords.lng.toFixed(5)} (drag to adjust)`
+          : `Location: ${pickedCoords.lat.toFixed(5)}, ${pickedCoords.lng.toFixed(5)}`
+      );
+      marker.on('dragend', () => {
+        const pos = marker.getLatLng();
+        if (onPickLocationRef.current) {
+          onPickLocationRef.current(Number(pos.lat.toFixed(6)), Number(pos.lng.toFixed(6)));
+        }
+      });
+      pickMarkerRef.current = marker;
+    }
+
+    if (pickLocationMode) {
+      map.setView([pickedCoords.lat, pickedCoords.lng], Math.max(map.getZoom(), 16), {
+        animate: true,
+      });
     }
   }, [pickedCoords, pickLocationMode]);
 
@@ -232,7 +285,9 @@ export const GisMap: React.FC<GisMapProps> = ({
       <div ref={containerRef} className={`w-full ${heightClass}`} />
       {pickLocationMode && (
         <div className="absolute bottom-3 left-3 z-[400] bg-white/95 border border-neutral-200 rounded-lg px-3 py-1.5 text-xs font-medium text-[#0B3B2E] shadow-sm">
-          Click anywhere on the map to adjust GPS coordinates
+          {pickedCoords
+            ? 'Drag the pin or click the map to adjust exact position'
+            : 'Click anywhere on the map to pin the complaint location'}
         </div>
       )}
     </div>

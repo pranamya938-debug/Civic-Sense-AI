@@ -213,6 +213,8 @@ export interface ImageAnalysisResult {
   model_used: string;
 }
 
+export type LocationSelectionMethod = 'gps' | 'map' | 'manual';
+
 export interface ComplaintRecord {
   id: string;
   citizenId: string;
@@ -227,6 +229,8 @@ export interface ComplaintRecord {
   longitude: number;
   address: string;
   wardId: string;
+  locationMethod?: LocationSelectionMethod;
+  locationConfirmedAt?: string;
   assignedDepartmentId?: string;
   assignedAuthorityId?: string;
   assignedAuthorityName?: string;

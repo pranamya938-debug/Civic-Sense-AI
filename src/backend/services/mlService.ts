@@ -32,12 +32,18 @@ export const mlService = {
     configuredUrl: string | null;
     pythonServiceReachable: boolean;
     activeMode: 'python-fastapi-ml-service' | 'demonstration-baseline-classifier';
+    lastCheckedAt: string;
+    errorDetail: string | null;
   }> {
+    const lastCheckedAt = new Date().toISOString();
     if (!ENV.ML_SERVICE_URL) {
       return {
         configuredUrl: null,
         pythonServiceReachable: false,
         activeMode: 'demonstration-baseline-classifier',
+        lastCheckedAt,
+        errorDetail:
+          'ML_SERVICE_URL is not configured on the server; baseline heuristic classifier is handling text triage.',
       };
     }
     const controller = new AbortController();
@@ -49,12 +55,23 @@ export const mlService = {
         configuredUrl: ENV.ML_SERVICE_URL,
         pythonServiceReachable: ok,
         activeMode: ok ? 'python-fastapi-ml-service' : 'demonstration-baseline-classifier',
+        lastCheckedAt,
+        errorDetail: ok
+          ? null
+          : `ML service health endpoint returned HTTP ${res.status} (${res.statusText || 'unexpected status'}).`,
       };
-    } catch {
+    } catch (err) {
+      const rawMsg = err instanceof Error ? err.message : 'Connection failed';
+      const detail =
+        err instanceof Error && err.name === 'AbortError'
+          ? 'Health check request timed out after 1500ms.'
+          : rawMsg.slice(0, 240);
       return {
         configuredUrl: ENV.ML_SERVICE_URL,
         pythonServiceReachable: false,
         activeMode: 'demonstration-baseline-classifier',
+        lastCheckedAt,
+        errorDetail: `Unable to reach configured ML service (${detail}).`,
       };
     } finally {
       clearTimeout(timer);

@@ -202,9 +202,27 @@ export const ComplaintDetailsModal: React.FC<ComplaintDetailsModalProps> = ({
                 <p className="text-sm text-neutral-800 flex items-start gap-1.5">
                   <MapPin className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                   <span>
-                    {complaint.address} ({complaint.latitude.toFixed(4)}, {complaint.longitude.toFixed(4)})
+                    {complaint.address} ({complaint.latitude.toFixed(5)}, {complaint.longitude.toFixed(5)})
                   </span>
                 </p>
+                {(complaint.locationMethod || complaint.locationConfirmedAt) && (
+                  <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[11px] text-neutral-500">
+                    {complaint.locationMethod && (
+                      <span className="px-2 py-0.5 bg-neutral-100 border border-neutral-200 rounded font-medium text-[#0B3B2E]">
+                        {complaint.locationMethod === 'gps'
+                          ? 'GPS Detected'
+                          : complaint.locationMethod === 'map'
+                            ? 'Map Pin Selected'
+                            : 'Manual Address Search'}
+                      </span>
+                    )}
+                    {complaint.locationConfirmedAt && (
+                      <span className="font-mono">
+                        Confirmed {new Date(complaint.locationConfirmedAt).toLocaleString()}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
 
               {complaint.resolutionNotes && (
@@ -231,13 +249,8 @@ export const ComplaintDetailsModal: React.FC<ComplaintDetailsModalProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B3B2E]">
                     <Cpu className="w-3.5 h-3.5 text-emerald-700" />
-                    {complaint.aiPrediction.modelLabel}
+                    Automated Triage & Routing
                   </span>
-                  {complaint.aiPrediction.modelSource !== 'python-fastapi-ml-service' && (
-                    <span className="px-2 py-0.5 text-[11px] font-medium bg-amber-100 text-amber-900 border border-amber-200 rounded">
-                      Baseline Classifier (ML Service Offline)
-                    </span>
-                  )}
                 </div>
                 <p className="text-xs text-neutral-700 leading-relaxed">
                   {complaint.aiPrediction.explanation}
@@ -254,7 +267,7 @@ export const ComplaintDetailsModal: React.FC<ComplaintDetailsModalProps> = ({
                 <div className="bg-[#F7F9F8] border border-emerald-200 rounded-lg p-4 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[#0B3B2E]">
-                      Gemini Multimodal Visual Inspection
+                      AI Visual Inspection
                     </span>
                     {complaint.aiImageSeverity && (
                       <span className="px-2 py-0.5 text-[11px] font-medium bg-white border border-neutral-300 rounded text-[#0B3B2E]">

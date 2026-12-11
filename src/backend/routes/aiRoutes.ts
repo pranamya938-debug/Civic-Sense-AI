@@ -11,7 +11,7 @@ import {
   GeminiVisionServiceError,
   ImageValidationError,
   analyzeCivicImage,
-  isGeminiVisionConfigured,
+  getGeminiVisionHealth,
 } from '../services/geminiVisionService.ts';
 import { MUNICIPAL_DEPARTMENTS } from '../../shared/catalog.ts';
 import { evaluateComplaintConsistency } from '../../shared/imageConsistency.ts';
@@ -93,18 +93,25 @@ async function fetchScopedMarkersForDuplicateCheck(
 aiRoutes.get(
   '/status',
   requireAuth,
-  requireRole('citizen', 'authority', 'admin', 'system'),
+  requireRole('admin', 'system'),
   async (_req, res) => {
-    const health = await mlService.getHealth();
+    const [health, geminiHealth] = await Promise.all([
+      mlService.getHealth(),
+      Promise.resolve(getGeminiVisionHealth()),
+    ]);
     res.json({
       configured: Boolean(health.configuredUrl),
       configuredUrl: health.configuredUrl ? 'Configured (server-side)' : null,
       pythonServiceReachable: health.pythonServiceReachable,
-      geminiVisionConfigured: isGeminiVisionConfigured(),
+      statusLabel: health.pythonServiceReachable ? 'Connected' : 'Disconnected',
+      classificationModeLabel: health.pythonServiceReachable
+        ? 'Trained Model'
+        : 'Baseline Heuristic',
+      geminiVisionConfigured: geminiHealth.configured,
+      geminiVision: geminiHealth,
       activeMode: health.activeMode,
-      limitationNotice: health.pythonServiceReachable
-        ? null
-        : 'Trained Python FastAPI ML service is not currently reachable (ML_SERVICE_URL unset or offline). Fallback rule-based text triage is active and is explicitly labeled as a baseline heuristic; uploaded images are analyzed separately by server-side Gemini multimodal vision.',
+      lastCheckedAt: health.lastCheckedAt,
+      errorDetail: health.errorDetail,
     });
   }
 );
@@ -215,9 +222,8 @@ aiRoutes.post('/analyze', async (req: AuthenticatedRequest, res) => {
   const authedUser = await resolveAuthUser(req);
   const idToken = req.firebaseIdToken;
 
-  const [prediction, health, existingMarkers] = await Promise.all([
+  const [prediction, existingMarkers] = await Promise.all([
     mlService.analyzeComplaint({ title, description, category, latitude, longitude }),
-    mlService.getHealth(),
     authedUser && idToken && typeof latitude === 'number' && typeof longitude === 'number'
       ? fetchScopedMarkersForDuplicateCheck(authedUser, idToken)
       : Promise.resolve([]),
@@ -248,7 +254,7 @@ aiRoutes.post('/analyze', async (req: AuthenticatedRequest, res) => {
     recommendedDepartmentId: matchedDept.id,
     recommendedDepartmentName: matchedDept.name,
     explanation: imageAnalysis?.detected_problem
-      ? `${prediction.explanation} Combined with Gemini visual inspection (${imageAnalysis.detected_problem}; category ${citizenConfirmedCategory ? 'confirmed by citizen' : 'suggested'}).`
+      ? `${prediction.explanation} Combined with AI visual inspection (${imageAnalysis.detected_problem}; category ${citizenConfirmedCategory ? 'confirmed by citizen' : 'suggested'}).`
       : prediction.explanation,
   };
 
@@ -269,10 +275,6 @@ aiRoutes.post('/analyze', async (req: AuthenticatedRequest, res) => {
   res.json({
     prediction: combinedPrediction,
     duplicates: dupResult.candidates,
-    mlServiceAvailable: health.pythonServiceReachable,
-    limitationNotice: health.pythonServiceReachable
-      ? null
-      : 'Python FastAPI trained ML service (ML_SERVICE_URL) is not connected. Text triage results come from the fallback rule-based baseline classifier.',
   });
 });
 

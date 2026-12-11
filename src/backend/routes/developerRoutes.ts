@@ -8,6 +8,7 @@ import {
   requireDeveloperAccess,
 } from '../middleware/authMiddleware.ts';
 import { mlService } from '../services/mlService.ts';
+import { getGeminiVisionHealth } from '../services/geminiVisionService.ts';
 
 export const developerRoutes = Router();
 
@@ -30,7 +31,10 @@ developerRoutes.get('/status', (req: AuthenticatedRequest, res) => {
 
 developerRoutes.get('/diagnostics', async (req: AuthenticatedRequest, res, next) => {
   try {
-    const mlHealth = await mlService.getHealth();
+    const [mlHealth, geminiHealth] = await Promise.all([
+      mlService.getHealth(),
+      Promise.resolve(getGeminiVisionHealth()),
+    ]);
     const rootDir = process.cwd();
     const uploadsDir = path.resolve(rootDir, 'uploads');
     const uploadsDirExists = fs.existsSync(uploadsDir);
@@ -69,10 +73,24 @@ developerRoutes.get('/diagnostics', async (req: AuthenticatedRequest, res, next)
       mlService: {
         configured: Boolean(ENV.ML_SERVICE_URL),
         pythonServiceReachable: mlHealth.pythonServiceReachable,
+        statusLabel: mlHealth.pythonServiceReachable ? 'Connected' : 'Disconnected',
         activeMode: mlHealth.activeMode,
+        classificationModeLabel: mlHealth.pythonServiceReachable
+          ? 'Trained Model'
+          : 'Baseline Heuristic',
         modelLabel: mlHealth.pythonServiceReachable
           ? 'Connected Python FastAPI ML Service'
           : 'Baseline Rule + Lexical Classifier (Fallback)',
+        lastCheckedAt: mlHealth.lastCheckedAt,
+        errorDetail: mlHealth.errorDetail,
+      },
+      geminiVision: {
+        available: geminiHealth.available,
+        statusLabel: geminiHealth.available ? 'Available' : 'Unavailable',
+        configured: geminiHealth.configured,
+        model: geminiHealth.model,
+        lastCheckedAt: geminiHealth.lastCheckedAt,
+        errorDetail: geminiHealth.errorDetail,
       },
       notifications: {
         inAppFirestoreActive: true,
