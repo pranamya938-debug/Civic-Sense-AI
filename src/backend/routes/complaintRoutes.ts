@@ -53,6 +53,10 @@ interface RawComplaintDoc {
   aiSource?: string;
   aiLabel?: string;
   aiExplanation?: string;
+  aiPredictedCategory?: CivicCategory;
+  aiPredictedSubCategory?: string;
+  aiPredictionConfidence?: number;
+  aiPredictionSource?: 'trained_ml_model' | 'baseline_heuristic';
   aiDetectedCategory?: string;
   aiDetectedProblem?: string;
   aiImageDescription?: string;
@@ -69,6 +73,17 @@ interface RawComplaintDoc {
 
 function hydrateComplaint(raw: RawComplaintDoc, departments: Department[]): ComplaintRecord {
   const dept = departments.find((d) => d.id === raw.assignedDepartmentId);
+  const aiPredictedCategory =
+    raw.aiPredictedCategory && CIVIC_CATEGORIES.includes(raw.aiPredictedCategory)
+      ? raw.aiPredictedCategory
+      : raw.category;
+  const predictionSource =
+    raw.aiPredictionSource === 'trained_ml_model' ? 'trained_ml_model' : 'baseline_heuristic';
+  const confidence =
+    typeof raw.aiPredictionConfidence === 'number' && Number.isFinite(raw.aiPredictionConfidence)
+      ? raw.aiPredictionConfidence
+      : null;
+
   return {
     id: raw.id,
     citizenId: raw.citizenId,
@@ -93,10 +108,13 @@ function hydrateComplaint(raw: RawComplaintDoc, departments: Department[]): Comp
     assignedAuthorityName: raw.assignedAuthorityName,
     resolutionNotes: raw.resolutionNotes,
     aiPrediction: {
-      predictedCategory: raw.category,
+      predictedCategory: aiPredictedCategory,
+      predictedSubCategory: raw.aiPredictedSubCategory ?? null,
       predictedPriority: raw.priority,
       recommendedDepartmentId: raw.assignedDepartmentId || 'dept_general',
       recommendedDepartmentName: dept?.name || 'General Municipal Grievance Cell',
+      confidence,
+      predictionSource,
       modelSource:
         raw.aiSource === 'python-fastapi-ml-service'
           ? 'python-fastapi-ml-service'
@@ -105,6 +123,10 @@ function hydrateComplaint(raw: RawComplaintDoc, departments: Department[]): Comp
       matchedKeywords: [],
       explanation: raw.aiExplanation || '',
     },
+    aiPredictedCategory,
+    aiPredictedSubCategory: raw.aiPredictedSubCategory,
+    aiPredictionConfidence: confidence ?? undefined,
+    aiPredictionSource: predictionSource,
     aiDetectedCategory: raw.aiDetectedCategory,
     aiDetectedProblem: raw.aiDetectedProblem,
     aiImageDescription: raw.aiImageDescription,
@@ -282,6 +304,7 @@ complaintRoutes.post(
         address,
         wardId,
         useAiSuggestedCategory,
+        citizenConfirmedCategory,
         locationMethod,
         locationConfirmedAt,
       } = req.body as {
@@ -294,6 +317,7 @@ complaintRoutes.post(
         address?: string;
         wardId?: string;
         useAiSuggestedCategory?: boolean;
+        citizenConfirmedCategory?: boolean;
         locationMethod?: LocationSelectionMethod;
         locationConfirmedAt?: string;
       };
@@ -371,6 +395,13 @@ complaintRoutes.post(
           ? aiPrediction.predictedCategory
           : (category as CivicCategory);
 
+      const routedDept =
+        departments.find((d) => d.categories.includes(resolvedCategory)) ||
+        departments.find((d) => d.id === aiPrediction.recommendedDepartmentId) ||
+        departments.find((d) => d.id === 'dept_general');
+      const assignedDepartmentId = routedDept?.id || aiPrediction.recommendedDepartmentId;
+      const assignedDepartmentName = routedDept?.name || aiPrediction.recommendedDepartmentName;
+
       const existingHydrated = existingMarkers.map((m) => hydrateComplaint(m, departments));
     const dupResult = await mlService.checkDuplicates(
       {
@@ -405,11 +436,22 @@ complaintRoutes.post(
       longitude: lng,
       address: address.trim().slice(0, 280),
       wardId: resolvedWardId,
-      assignedDepartmentId: aiPrediction.recommendedDepartmentId,
+      assignedDepartmentId,
       aiSource: aiPrediction.modelSource.slice(0, 80),
       aiLabel: aiPrediction.modelLabel.slice(0, 120),
       aiExplanation: aiPrediction.explanation.slice(0, 500),
+      aiPredictedCategory: aiPrediction.predictedCategory,
+      aiPredictionSource: aiPrediction.predictionSource,
     };
+    if (aiPrediction.predictedSubCategory) {
+      complaintDoc.aiPredictedSubCategory = aiPrediction.predictedSubCategory.slice(0, 120);
+    }
+    if (typeof aiPrediction.confidence === 'number' && Number.isFinite(aiPrediction.confidence)) {
+      complaintDoc.aiPredictionConfidence = aiPrediction.confidence;
+    }
+    if (typeof citizenConfirmedCategory === 'boolean') {
+      complaintDoc.citizenConfirmedCategory = citizenConfirmedCategory;
+    }
     if (locationMethod === 'gps' || locationMethod === 'map' || locationMethod === 'manual') {
       complaintDoc.locationMethod = locationMethod;
     }
@@ -446,7 +488,7 @@ complaintRoutes.post(
           longitude: lng,
           address: complaintDoc.address,
           wardId: resolvedWardId,
-          assignedDepartmentId: aiPrediction.recommendedDepartmentId,
+          assignedDepartmentId,
         },
         serverTimestamps: ['createdAt', 'updatedAt'],
       },
@@ -460,7 +502,7 @@ complaintRoutes.post(
           actorName: req.user!.displayName.slice(0, 120),
           actorRole: req.user!.role,
           newStatus: 'Submitted',
-          remarks: `Submitted by ${req.user!.displayName}. Recommended department: ${aiPrediction.recommendedDepartmentName}.`,
+          remarks: `Submitted by ${req.user!.displayName}. Recommended department: ${assignedDepartmentName}.`,
         },
         serverTimestamps: ['createdAt'],
       },
@@ -471,7 +513,7 @@ complaintRoutes.post(
           recipientId: req.user!.uid,
           complaintId: id,
           title: `Complaint ${id} Submitted`,
-          message: `Classified under ${resolvedCategory} (${aiPrediction.predictedPriority} priority). Recommended dept: ${aiPrediction.recommendedDepartmentName}.`,
+          message: `Classified under ${resolvedCategory} (${aiPrediction.predictedPriority} priority). Recommended dept: ${assignedDepartmentName}.`,
           type: 'submission',
           read: false,
         },

@@ -1,16 +1,47 @@
 import { ENV } from '../config/env.ts';
 import {
   AiPredictionResult,
+  CIVIC_CATEGORIES,
   CivicCategory,
+  ComplaintPriority,
   ComplaintRecord,
   DuplicateCandidate,
 } from '../../shared/types.ts';
 import { detectBaselineDuplicates, runBaselineClassifier } from './baselineClassifier.ts';
 
+interface FastApiHealthPayload {
+  status?: string;
+  service?: string;
+  modelLoaded?: boolean;
+  vectorizerFound?: boolean;
+  modelFound?: boolean;
+  departmentMappingLoaded?: boolean;
+  error?: string | null;
+}
+
+interface FastApiAnalyzePayload {
+  predictedCategory?: string;
+  rawPredictedCategory?: string;
+  predictedSubCategory?: string | null;
+  subCategorySource?: string;
+  subCategoryNote?: string;
+  predictedPriority?: string;
+  recommendedDepartmentId?: string;
+  recommendedDepartmentName?: string;
+  confidence?: number | null;
+  predictionSource?: string;
+  matchedKeywords?: string[];
+  explanation?: string;
+  modelSource?: string;
+  modelLabel?: string;
+}
+
+const VALID_PRIORITIES: ComplaintPriority[] = ['Low', 'Medium', 'High', 'Critical'];
+
 async function callFastApi<T>(path: string, body: unknown): Promise<T | null> {
   if (!ENV.ML_SERVICE_URL) return null;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 2000);
+  const timer = setTimeout(() => controller.abort(), 3000);
   try {
     const res = await fetch(`${ENV.ML_SERVICE_URL}${path}`, {
       method: 'POST',
@@ -31,6 +62,9 @@ export const mlService = {
   async getHealth(): Promise<{
     configuredUrl: string | null;
     pythonServiceReachable: boolean;
+    trainedModelReady: boolean;
+    modelLoaded: boolean;
+    departmentMappingLoaded: boolean;
     activeMode: 'python-fastapi-ml-service' | 'demonstration-baseline-classifier';
     lastCheckedAt: string;
     errorDetail: string | null;
@@ -40,6 +74,9 @@ export const mlService = {
       return {
         configuredUrl: null,
         pythonServiceReachable: false,
+        trainedModelReady: false,
+        modelLoaded: false,
+        departmentMappingLoaded: false,
         activeMode: 'demonstration-baseline-classifier',
         lastCheckedAt,
         errorDetail:
@@ -47,28 +84,54 @@ export const mlService = {
       };
     }
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 1500);
+    const timer = setTimeout(() => controller.abort(), 2000);
     try {
       const res = await fetch(`${ENV.ML_SERVICE_URL}/health`, { signal: controller.signal });
-      const ok = res.ok;
+      if (!res.ok) {
+        return {
+          configuredUrl: ENV.ML_SERVICE_URL,
+          pythonServiceReachable: false,
+          trainedModelReady: false,
+          modelLoaded: false,
+          departmentMappingLoaded: false,
+          activeMode: 'demonstration-baseline-classifier',
+          lastCheckedAt,
+          errorDetail: `ML service health endpoint returned HTTP ${res.status} (${res.statusText || 'unexpected status'}).`,
+        };
+      }
+
+      const healthJson = (await res.json().catch(() => null)) as FastApiHealthPayload | null;
+      const modelLoaded = Boolean(healthJson?.modelLoaded === true);
+      const departmentMappingLoaded = Boolean(healthJson?.departmentMappingLoaded === true);
+      const trainedModelReady = modelLoaded;
+
       return {
         configuredUrl: ENV.ML_SERVICE_URL,
-        pythonServiceReachable: ok,
-        activeMode: ok ? 'python-fastapi-ml-service' : 'demonstration-baseline-classifier',
+        pythonServiceReachable: true,
+        trainedModelReady,
+        modelLoaded,
+        departmentMappingLoaded,
+        activeMode: trainedModelReady
+          ? 'python-fastapi-ml-service'
+          : 'demonstration-baseline-classifier',
         lastCheckedAt,
-        errorDetail: ok
+        errorDetail: trainedModelReady
           ? null
-          : `ML service health endpoint returned HTTP ${res.status} (${res.statusText || 'unexpected status'}).`,
+          : healthJson?.error ||
+            'Python FastAPI service is reachable, but trained TF-IDF + Logistic Regression artifacts (.joblib) are not loaded.',
       };
     } catch (err) {
       const rawMsg = err instanceof Error ? err.message : 'Connection failed';
       const detail =
         err instanceof Error && err.name === 'AbortError'
-          ? 'Health check request timed out after 1500ms.'
+          ? 'Health check request timed out after 2000ms.'
           : rawMsg.slice(0, 240);
       return {
         configuredUrl: ENV.ML_SERVICE_URL,
         pythonServiceReachable: false,
+        trainedModelReady: false,
+        modelLoaded: false,
+        departmentMappingLoaded: false,
         activeMode: 'demonstration-baseline-classifier',
         lastCheckedAt,
         errorDetail: `Unable to reach configured ML service (${detail}).`,
@@ -85,14 +148,54 @@ export const mlService = {
     latitude?: number;
     longitude?: number;
   }): Promise<AiPredictionResult> {
-    const remote = await callFastApi<AiPredictionResult>('/predict/analyze', input);
-    if (remote && remote.predictedCategory) {
+    const remote = await callFastApi<FastApiAnalyzePayload>('/predict/analyze', {
+      title: input.title,
+      description: input.description,
+      latitude: input.latitude,
+      longitude: input.longitude,
+    });
+
+    if (
+      remote &&
+      remote.predictionSource === 'trained_ml_model' &&
+      remote.predictedCategory &&
+      CIVIC_CATEGORIES.includes(remote.predictedCategory as CivicCategory)
+    ) {
+      const priority: ComplaintPriority = VALID_PRIORITIES.includes(
+        remote.predictedPriority as ComplaintPriority
+      )
+        ? (remote.predictedPriority as ComplaintPriority)
+        : 'Medium';
+
+      const confidence =
+        typeof remote.confidence === 'number' && Number.isFinite(remote.confidence)
+          ? Number(Math.max(0, Math.min(1, remote.confidence)).toFixed(4))
+          : null;
+
       return {
-        ...remote,
+        predictedCategory: remote.predictedCategory as CivicCategory,
+        predictedSubCategory:
+          typeof remote.predictedSubCategory === 'string' && remote.predictedSubCategory.trim()
+            ? remote.predictedSubCategory.trim()
+            : null,
+        subCategoryNote:
+          typeof remote.subCategoryNote === 'string' ? remote.subCategoryNote : undefined,
+        predictedPriority: priority,
+        recommendedDepartmentId: remote.recommendedDepartmentId || 'dept_general',
+        recommendedDepartmentName:
+          remote.recommendedDepartmentName || 'General Municipal Grievance Cell',
+        confidence,
+        predictionSource: 'trained_ml_model',
         modelSource: 'python-fastapi-ml-service',
-        modelLabel: 'Python FastAPI ML Service',
+        modelLabel:
+          remote.modelLabel || 'TF-IDF + Logistic Regression (Trained ML Model)',
+        matchedKeywords: Array.isArray(remote.matchedKeywords) ? remote.matchedKeywords : [],
+        explanation:
+          remote.explanation ||
+          `TF-IDF + Logistic Regression model classified complaint as ${remote.predictedCategory}.`,
       };
     }
+
     return runBaselineClassifier(input.title, input.description, input.category);
   },
 

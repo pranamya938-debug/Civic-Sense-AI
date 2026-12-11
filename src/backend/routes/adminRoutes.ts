@@ -902,9 +902,12 @@ adminRoutes.get(
         mlService: {
           configuredUrl: mlHealth.configuredUrl ? 'Configured (server-side)' : null,
           pythonServiceReachable: mlHealth.pythonServiceReachable,
+          trainedModelReady: mlHealth.trainedModelReady,
+          modelLoaded: mlHealth.modelLoaded,
+          departmentMappingLoaded: mlHealth.departmentMappingLoaded,
           statusLabel: mlHealth.pythonServiceReachable ? 'Connected' : 'Disconnected',
           activeMode: mlHealth.activeMode,
-          classificationModeLabel: mlHealth.pythonServiceReachable
+          classificationModeLabel: mlHealth.trainedModelReady
             ? 'Trained Model'
             : 'Baseline Heuristic',
           lastCheckedAt: mlHealth.lastCheckedAt,

@@ -101,6 +101,8 @@ function relevanceBadgeLabel(status: ImageAnalysisResult['relevance_status']): s
 export const ComplaintForm: React.FC<ComplaintFormProps> = ({ wards, onSubmitted }) => {
   const { user } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const categorySelectRef = useRef<HTMLSelectElement | null>(null);
+  const analyzeSeqRef = useRef(0);
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -196,6 +198,50 @@ export const ComplaintForm: React.FC<ComplaintFormProps> = ({ wards, onSubmitted
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address]);
+
+  useEffect(() => {
+    const cleanTitle = title.trim();
+    const cleanDesc = description.trim();
+    if (cleanTitle.length < 4 || cleanDesc.length < 10) {
+      return;
+    }
+    const seq = ++analyzeSeqRef.current;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await apiRequest<AiAnalyzeResponse>('/api/ai/analyze', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: cleanTitle,
+            description: cleanDesc,
+            category,
+            latitude: hasValidCoordinates && latitude !== null ? latitude : undefined,
+            longitude: hasValidCoordinates && longitude !== null ? longitude : undefined,
+            citizenConfirmedCategory,
+            imageAnalysis:
+              imageAnalysis && imageConfirmed
+                ? {
+                    mapped_civic_category: imageAnalysis.mapped_civic_category,
+                    severity: imageAnalysis.severity,
+                    suggested_department_id: imageAnalysis.suggested_department_id,
+                    suggested_department: imageAnalysis.suggested_department,
+                    detected_problem: imageAnalysis.detected_problem,
+                  }
+                : undefined,
+          }),
+        });
+        if (seq !== analyzeSeqRef.current) return;
+        setAiPreview(res.prediction);
+        setDupPreview(res.duplicates || []);
+        if (autoClassify && !citizenConfirmedCategory) {
+          setCategory(res.prediction.predictedCategory);
+        }
+      } catch {
+        // Silent background debounce failure; user can also trigger manual preview
+      }
+    }, 700);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [title, description, hasValidCoordinates, latitude, longitude, imageConfirmed]);
 
   const clearSelectedPhoto = () => {
     setPendingImageDataUrl('');
@@ -708,6 +754,7 @@ export const ComplaintForm: React.FC<ComplaintFormProps> = ({ wards, onSubmitted
             <div>
               <label className="block text-sm font-medium text-neutral-800 mb-1.5">Civic Issue Category</label>
               <select
+                ref={categorySelectRef}
                 value={category}
                 onChange={(e) => {
                   setCategory(e.target.value as CivicCategory);
@@ -1374,29 +1421,89 @@ export const ComplaintForm: React.FC<ComplaintFormProps> = ({ wards, onSubmitted
         )}
 
       {aiPreview && (
-        <div className="bg-[#F7F9F8] border border-emerald-200 rounded-xl p-4 space-y-2">
+        <div className="bg-[#F7F9F8] border border-emerald-200 rounded-xl p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[#0B3B2E]">
             <span className="inline-flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
-              Automated Triage Preview
+              Automated Category & Routing Preview
             </span>
+            {citizenConfirmedCategory && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-100 text-emerald-900 border border-emerald-300 rounded font-semibold">
+                <CheckCircle2 className="w-3 h-3" />
+                Category Selected: {category}
+              </span>
+            )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-sm pt-1">
             <div>
-              <div className="text-xs text-neutral-500">Predicted Category</div>
+              <div className="text-xs text-neutral-500">Suggested Category</div>
               <div className="font-semibold text-[#0B3B2E]">{aiPreview.predictedCategory}</div>
+            </div>
+            <div>
+              <div className="text-xs text-neutral-500">Suggested Subcategory</div>
+              <div className="font-semibold text-[#0B3B2E]">
+                {aiPreview.predictedSubCategory || 'Not mapped'}
+              </div>
+              {aiPreview.predictedSubCategory && (
+                <div className="text-[11px] text-neutral-500">Mapped from department table</div>
+              )}
+            </div>
+            <div>
+              <div className="text-xs text-neutral-500">Responsible Department</div>
+              <div className="font-semibold text-[#0B3B2E]">{aiPreview.recommendedDepartmentName}</div>
+            </div>
+            <div>
+              <div className="text-xs text-neutral-500">Model Confidence</div>
+              <div className="font-semibold text-[#0B3B2E] tabular-nums">
+                {typeof aiPreview.confidence === 'number'
+                  ? `${Math.round(aiPreview.confidence * 100)}%`
+                  : 'Not available'}
+              </div>
             </div>
             <div>
               <div className="text-xs text-neutral-500">Estimated Priority</div>
               <div className="font-semibold text-orange-700">{aiPreview.predictedPriority}</div>
             </div>
-            <div>
-              <div className="text-xs text-neutral-500">Recommended Department</div>
-              <div className="font-semibold text-[#0B3B2E]">{aiPreview.recommendedDepartmentName}</div>
-            </div>
           </div>
           <p className="text-xs text-neutral-700 pt-1">{aiPreview.explanation}</p>
+
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-emerald-200/70">
+            <button
+              type="button"
+              onClick={() => {
+                setCategory(aiPreview.predictedCategory);
+                setAutoClassify(false);
+                setCitizenConfirmedCategory(true);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer transition-colors ${
+                citizenConfirmedCategory && category === aiPreview.predictedCategory
+                  ? 'bg-emerald-700 text-white'
+                  : 'bg-[#0B3B2E] text-white hover:bg-[#114B3B]'
+              }`}
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              {citizenConfirmedCategory && category === aiPreview.predictedCategory
+                ? 'Suggested Category Confirmed'
+                : 'Confirm Suggested Category'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAutoClassify(false);
+                setCitizenConfirmedCategory(true);
+                categorySelectRef.current?.focus();
+              }}
+              className="px-3 py-1.5 text-xs font-medium bg-white border border-neutral-300 text-neutral-800 rounded-lg hover:bg-neutral-50 cursor-pointer"
+            >
+              Change / Correct Category
+            </button>
+            {citizenConfirmedCategory && category !== aiPreview.predictedCategory && (
+              <span className="text-xs text-neutral-600">
+                Original model suggestion ({aiPreview.predictedCategory}) will be preserved alongside your selection ({category}).
+              </span>
+            )}
+          </div>
 
           {dupPreview.length > 0 && (
             <div className="mt-3 pt-3 border-t border-emerald-200">

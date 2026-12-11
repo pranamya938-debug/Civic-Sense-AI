@@ -1,12 +1,14 @@
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from typing import List, Optional
+
 from app.services.classifier import (
-    classify_complaint,
-    predict_priority,
-    DEPARTMENT_BY_CATEGORY,
+    TrainedModelUnavailableError,
     haversine_meters,
     jaccard_similarity,
+    predict_priority,
+    trained_model_service,
 )
 
 router = APIRouter(prefix="/predict", tags=["ML Predictions"])
@@ -40,23 +42,56 @@ class DuplicateRequest(BaseModel):
     existingComplaints: List[ExistingComplaint] = []
 
 
+def _unavailable_response(exc: TrainedModelUnavailableError) -> JSONResponse:
+    return JSONResponse(
+        status_code=503,
+        content={
+            "error": str(exc),
+            "code": exc.code,
+            "predictionSource": "unavailable",
+            "modelSource": "python-fastapi-ml-service",
+            **exc.status_payload,
+        },
+    )
+
+
 @router.post("/classify")
 def classify_endpoint(payload: ComplaintInput):
-    cat, matches, explanation = classify_complaint(payload.title, payload.description, payload.category)
+    try:
+        result = trained_model_service.predict_category(payload.title, payload.description)
+    except TrainedModelUnavailableError as exc:
+        return _unavailable_response(exc)
+
     return {
-        "predictedCategory": cat,
-        "matchedKeywords": matches,
-        "explanation": explanation,
+        "predictedCategory": result.predicted_category,
+        "rawPredictedCategory": result.raw_predicted_category,
+        "predictedSubCategory": result.predicted_subcategory,
+        "recommendedDepartmentId": result.recommended_department_id,
+        "recommendedDepartmentName": result.recommended_department_name,
+        "confidence": result.confidence,
+        "predictionSource": result.prediction_source,
+        "subCategorySource": result.sub_category_source,
+        "subCategoryNote": result.sub_category_note,
+        "matchedKeywords": [],
+        "explanation": result.explanation,
         "modelSource": "python-fastapi-ml-service",
+        "modelLabel": "TF-IDF + Logistic Regression (Trained ML Model)",
     }
 
 
 @router.post("/priority")
 def priority_endpoint(payload: ComplaintInput):
-    cat, _, _ = classify_complaint(payload.title, payload.description, payload.category)
-    priority, explanation = predict_priority(payload.title, payload.description, cat)
+    try:
+        result = trained_model_service.predict_category(payload.title, payload.description)
+    except TrainedModelUnavailableError as exc:
+        return _unavailable_response(exc)
+
+    priority, explanation = predict_priority(payload.title, payload.description, result.predicted_category)
     return {
+        "predictedCategory": result.predicted_category,
         "predictedPriority": priority,
+        "confidence": result.confidence,
+        "predictionSource": result.prediction_source,
         "explanation": explanation,
         "modelSource": "python-fastapi-ml-service",
     }
@@ -64,12 +99,21 @@ def priority_endpoint(payload: ComplaintInput):
 
 @router.post("/route")
 def route_endpoint(payload: ComplaintInput):
-    cat, _, _ = classify_complaint(payload.title, payload.description, payload.category)
-    dept_id, dept_name = DEPARTMENT_BY_CATEGORY.get(cat, ("dept_general", "General Municipal Grievance Cell"))
+    try:
+        result = trained_model_service.predict_category(payload.title, payload.description)
+    except TrainedModelUnavailableError as exc:
+        return _unavailable_response(exc)
+
     return {
-        "recommendedDepartmentId": dept_id,
-        "recommendedDepartmentName": dept_name,
-        "category": cat,
+        "predictedCategory": result.predicted_category,
+        "category": result.predicted_category,
+        "predictedSubCategory": result.predicted_subcategory,
+        "recommendedDepartmentId": result.recommended_department_id,
+        "recommendedDepartmentName": result.recommended_department_name,
+        "confidence": result.confidence,
+        "predictionSource": result.prediction_source,
+        "subCategorySource": result.sub_category_source,
+        "subCategoryNote": result.sub_category_note,
         "modelSource": "python-fastapi-ml-service",
     }
 
@@ -98,16 +142,25 @@ def duplicate_check_endpoint(payload: DuplicateRequest):
 
 @router.post("/analyze")
 def analyze_endpoint(payload: ComplaintInput):
-    cat, matches, cat_exp = classify_complaint(payload.title, payload.description, payload.category)
-    priority, pri_exp = predict_priority(payload.title, payload.description, cat)
-    dept_id, dept_name = DEPARTMENT_BY_CATEGORY.get(cat, ("dept_general", "General Municipal Grievance Cell"))
+    try:
+        result = trained_model_service.predict_category(payload.title, payload.description)
+    except TrainedModelUnavailableError as exc:
+        return _unavailable_response(exc)
+
+    priority, pri_exp = predict_priority(payload.title, payload.description, result.predicted_category)
     return {
-        "predictedCategory": cat,
+        "predictedCategory": result.predicted_category,
+        "rawPredictedCategory": result.raw_predicted_category,
+        "predictedSubCategory": result.predicted_subcategory,
         "predictedPriority": priority,
-        "recommendedDepartmentId": dept_id,
-        "recommendedDepartmentName": dept_name,
-        "matchedKeywords": matches,
-        "explanation": f"{cat_exp} {pri_exp}",
+        "recommendedDepartmentId": result.recommended_department_id,
+        "recommendedDepartmentName": result.recommended_department_name,
+        "confidence": result.confidence,
+        "predictionSource": result.prediction_source,
+        "subCategorySource": result.sub_category_source,
+        "subCategoryNote": result.sub_category_note,
+        "matchedKeywords": [],
+        "explanation": f"{result.explanation} {pri_exp}",
         "modelSource": "python-fastapi-ml-service",
-        "modelLabel": "Python FastAPI ML Service",
+        "modelLabel": "TF-IDF + Logistic Regression (Trained ML Model)",
     }

@@ -73,14 +73,19 @@ developerRoutes.get('/diagnostics', async (req: AuthenticatedRequest, res, next)
       mlService: {
         configured: Boolean(ENV.ML_SERVICE_URL),
         pythonServiceReachable: mlHealth.pythonServiceReachable,
+        trainedModelReady: mlHealth.trainedModelReady,
+        modelLoaded: mlHealth.modelLoaded,
+        departmentMappingLoaded: mlHealth.departmentMappingLoaded,
         statusLabel: mlHealth.pythonServiceReachable ? 'Connected' : 'Disconnected',
         activeMode: mlHealth.activeMode,
-        classificationModeLabel: mlHealth.pythonServiceReachable
+        classificationModeLabel: mlHealth.trainedModelReady
           ? 'Trained Model'
           : 'Baseline Heuristic',
-        modelLabel: mlHealth.pythonServiceReachable
-          ? 'Connected Python FastAPI ML Service'
-          : 'Baseline Rule + Lexical Classifier (Fallback)',
+        modelLabel: mlHealth.trainedModelReady
+          ? 'TF-IDF + Logistic Regression (Python FastAPI ML Service)'
+          : mlHealth.pythonServiceReachable
+            ? 'Python ML Service Reachable — Trained .joblib Artifacts Missing (Baseline Fallback)'
+            : 'Baseline Rule + Lexical Classifier (Fallback)',
         lastCheckedAt: mlHealth.lastCheckedAt,
         errorDetail: mlHealth.errorDetail,
       },

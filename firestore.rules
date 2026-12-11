@@ -223,7 +223,8 @@ service cloud.firestore {
         'address', 'wardId', 'locationMethod', 'locationConfirmedAt',
         'assignedDepartmentId', 'assignedAuthorityId',
         'assignedAuthorityName', 'resolutionNotes', 'aiSource', 'aiLabel',
-        'aiExplanation', 'aiDetectedCategory', 'aiDetectedProblem',
+        'aiExplanation', 'aiPredictedCategory', 'aiPredictedSubCategory',
+        'aiPredictionConfidence', 'aiPredictionSource', 'aiDetectedCategory', 'aiDetectedProblem',
         'aiImageDescription', 'aiImageSeverity', 'aiSuggestedDepartment',
         'aiAnalyzedAt', 'aiImageQuality', 'aiVisibleEvidence',
         'citizenConfirmedCategory', 'createdAt', 'updatedAt', 'resolvedAt'
@@ -259,6 +260,19 @@ service cloud.firestore {
       (!data.keys().hasAny(['aiSource']) || (data.aiSource is string && data.aiSource.size() <= 80)) &&
       (!data.keys().hasAny(['aiLabel']) || (data.aiLabel is string && data.aiLabel.size() <= 120)) &&
       (!data.keys().hasAny(['aiExplanation']) || (data.aiExplanation is string && data.aiExplanation.size() <= 500)) &&
+      (!data.keys().hasAny(['aiPredictedCategory']) || data.aiPredictedCategory in [
+        'Garbage and Waste Management',
+        'Road Damage and Potholes',
+        'Water Supply and Leakage',
+        'Drainage and Sewage',
+        'Streetlight Problems',
+        'Sanitation',
+        'Public Infrastructure',
+        'Other Civic Issues'
+      ]) &&
+      (!data.keys().hasAny(['aiPredictedSubCategory']) || (data.aiPredictedSubCategory is string && data.aiPredictedSubCategory.size() <= 120)) &&
+      (!data.keys().hasAny(['aiPredictionConfidence']) || (data.aiPredictionConfidence is number && data.aiPredictionConfidence >= 0 && data.aiPredictionConfidence <= 1)) &&
+      (!data.keys().hasAny(['aiPredictionSource']) || data.aiPredictionSource in ['trained_ml_model', 'baseline_heuristic']) &&
       (!data.keys().hasAny(['aiDetectedCategory']) || (data.aiDetectedCategory is string && data.aiDetectedCategory.size() <= 120)) &&
       (!data.keys().hasAny(['aiDetectedProblem']) || (data.aiDetectedProblem is string && data.aiDetectedProblem.size() <= 160)) &&
       (!data.keys().hasAny(['aiImageDescription']) || (data.aiImageDescription is string && data.aiImageDescription.size() <= 500)) &&

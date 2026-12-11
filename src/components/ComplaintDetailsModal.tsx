@@ -251,15 +251,42 @@ export const ComplaintDetailsModal: React.FC<ComplaintDetailsModalProps> = ({
                     <Cpu className="w-3.5 h-3.5 text-emerald-700" />
                     Automated Triage & Routing
                   </span>
+                  {typeof complaint.aiPrediction.confidence === 'number' && (
+                    <span className="text-[11px] font-mono text-[#0B3B2E]">
+                      Confidence: {Math.round(complaint.aiPrediction.confidence * 100)}%
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs text-neutral-700 leading-relaxed">
                   {complaint.aiPrediction.explanation}
                 </p>
-                <div className="text-xs text-neutral-600">
-                  Assigned / Recommended Department:{' '}
-                  <span className="font-semibold text-[#0B3B2E]">
-                    {complaint.aiPrediction.recommendedDepartmentName}
-                  </span>
+                <div className="text-xs text-neutral-600 space-y-0.5">
+                  <div>
+                    Model Suggested Category:{' '}
+                    <span className="font-semibold text-[#0B3B2E]">
+                      {complaint.aiPrediction.predictedCategory}
+                    </span>
+                    {complaint.aiPrediction.predictedCategory !== complaint.category && (
+                      <span className="text-neutral-500">
+                        {' '}
+                        (Citizen selected: {complaint.category})
+                      </span>
+                    )}
+                  </div>
+                  {complaint.aiPrediction.predictedSubCategory && (
+                    <div>
+                      Mapped Subcategory:{' '}
+                      <span className="font-semibold text-[#0B3B2E]">
+                        {complaint.aiPrediction.predictedSubCategory}
+                      </span>
+                    </div>
+                  )}
+                  <div>
+                    Assigned / Recommended Department:{' '}
+                    <span className="font-semibold text-[#0B3B2E]">
+                      {complaint.aiPrediction.recommendedDepartmentName}
+                    </span>
+                  </div>
                 </div>
               </div>
 

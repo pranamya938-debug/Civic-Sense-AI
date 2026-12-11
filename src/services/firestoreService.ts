@@ -59,13 +59,27 @@ function hydrateComplaint(
 ): ComplaintRecord {
   const deptId = d.assignedDepartmentId as string | undefined;
   const dept = departments.find((x) => x.id === deptId);
+  const category = ((d.category as CivicCategory) || 'Other Civic Issues') as CivicCategory;
+  const aiPredictedCategory =
+    (d.aiPredictedCategory as CivicCategory | undefined) || category;
+  const aiPredictedSubCategory =
+    typeof d.aiPredictedSubCategory === 'string' && d.aiPredictedSubCategory.trim()
+      ? d.aiPredictedSubCategory
+      : undefined;
+  const aiPredictionConfidence =
+    typeof d.aiPredictionConfidence === 'number' && Number.isFinite(d.aiPredictionConfidence)
+      ? d.aiPredictionConfidence
+      : null;
+  const aiPredictionSource =
+    d.aiPredictionSource === 'trained_ml_model' ? 'trained_ml_model' : 'baseline_heuristic';
+
   return {
     id: (d.id as string) || id,
     citizenId: (d.citizenId as string) || '',
     citizenName: (d.citizenName as string) || 'Citizen',
     title: (d.title as string) || '',
     description: (d.description as string) || '',
-    category: ((d.category as CivicCategory) || 'Other Civic Issues') as CivicCategory,
+    category,
     priority: ((d.priority as ComplaintPriority) || 'Medium') as ComplaintPriority,
     status: ((d.status as ComplaintStatus) || 'Submitted') as ComplaintStatus,
     photoUrl: d.photoUrl as string | undefined,
@@ -83,10 +97,13 @@ function hydrateComplaint(
     assignedAuthorityName: d.assignedAuthorityName as string | undefined,
     resolutionNotes: d.resolutionNotes as string | undefined,
     aiPrediction: {
-      predictedCategory: ((d.category as CivicCategory) || 'Other Civic Issues') as CivicCategory,
+      predictedCategory: aiPredictedCategory,
+      predictedSubCategory: aiPredictedSubCategory ?? null,
       predictedPriority: ((d.priority as ComplaintPriority) || 'Medium') as ComplaintPriority,
       recommendedDepartmentId: deptId || 'dept_general',
       recommendedDepartmentName: dept?.name || 'General Municipal Grievance Cell',
+      confidence: aiPredictionConfidence,
+      predictionSource: aiPredictionSource,
       modelSource:
         d.aiSource === 'python-fastapi-ml-service'
           ? 'python-fastapi-ml-service'
@@ -95,6 +112,10 @@ function hydrateComplaint(
       matchedKeywords: [],
       explanation: (d.aiExplanation as string) || '',
     },
+    aiPredictedCategory,
+    aiPredictedSubCategory,
+    aiPredictionConfidence: aiPredictionConfidence ?? undefined,
+    aiPredictionSource,
     aiDetectedCategory: d.aiDetectedCategory as string | undefined,
     aiDetectedProblem: d.aiDetectedProblem as string | undefined,
     aiImageDescription: d.aiImageDescription as string | undefined,
@@ -657,6 +678,19 @@ export async function submitComplaintToFirestore(params: {
 }): Promise<ComplaintRecord> {
   if (!db) throw new Error('Secure Cloud Database is not initialized.');
 
+  const routedDept =
+    MUNICIPAL_DEPARTMENTS.find((d) => d.categories.includes(params.category)) ||
+    MUNICIPAL_DEPARTMENTS.find((d) => d.id === params.aiPrediction.recommendedDepartmentId) ||
+    MUNICIPAL_DEPARTMENTS.find((d) => d.id === 'dept_general');
+  const assignedDepartmentId =
+    params.category === params.aiPrediction.predictedCategory
+      ? params.aiPrediction.recommendedDepartmentId
+      : routedDept?.id || params.aiPrediction.recommendedDepartmentId;
+  const assignedDepartmentName =
+    params.category === params.aiPrediction.predictedCategory
+      ? params.aiPrediction.recommendedDepartmentName
+      : routedDept?.name || params.aiPrediction.recommendedDepartmentName;
+
   const id = `CS-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}`;
   const complaintPayload: Record<string, unknown> = {
     id,
@@ -671,13 +705,25 @@ export async function submitComplaintToFirestore(params: {
     longitude: params.longitude,
     address: params.address.trim().slice(0, 280),
     wardId: params.wardId.slice(0, 64),
-    assignedDepartmentId: params.aiPrediction.recommendedDepartmentId,
+    assignedDepartmentId,
     aiSource: params.aiPrediction.modelSource.slice(0, 80),
     aiLabel: params.aiPrediction.modelLabel.slice(0, 120),
     aiExplanation: params.aiPrediction.explanation.slice(0, 500),
+    aiPredictedCategory: params.aiPrediction.predictedCategory,
+    aiPredictionSource: params.aiPrediction.predictionSource,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
+
+  if (params.aiPrediction.predictedSubCategory) {
+    complaintPayload.aiPredictedSubCategory = params.aiPrediction.predictedSubCategory.slice(0, 120);
+  }
+  if (
+    typeof params.aiPrediction.confidence === 'number' &&
+    Number.isFinite(params.aiPrediction.confidence)
+  ) {
+    complaintPayload.aiPredictionConfidence = Number(params.aiPrediction.confidence.toFixed(4));
+  }
 
   if (params.locationMethod) {
     complaintPayload.locationMethod = params.locationMethod;
@@ -727,7 +773,7 @@ export async function submitComplaintToFirestore(params: {
     longitude: params.longitude,
     address: complaintPayload.address,
     wardId: complaintPayload.wardId,
-    assignedDepartmentId: params.aiPrediction.recommendedDepartmentId,
+    assignedDepartmentId,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -741,7 +787,7 @@ export async function submitComplaintToFirestore(params: {
     actorName: params.citizen.displayName.slice(0, 120),
     actorRole: params.citizen.role,
     newStatus: 'Submitted',
-    remarks: `Submitted by ${params.citizen.displayName}. Recommended department: ${params.aiPrediction.recommendedDepartmentName}.`,
+    remarks: `Submitted by ${params.citizen.displayName}. Recommended department: ${assignedDepartmentName}.`,
     createdAt: serverTimestamp(),
   });
 
@@ -751,7 +797,7 @@ export async function submitComplaintToFirestore(params: {
     recipientId: params.citizen.uid,
     complaintId: id,
     title: `Complaint ${id} Submitted`,
-    message: `Classified as ${params.category} (${params.aiPrediction.predictedPriority} priority). Recommended dept: ${params.aiPrediction.recommendedDepartmentName}.`,
+    message: `Classified as ${params.category} (${params.aiPrediction.predictedPriority} priority). Recommended dept: ${assignedDepartmentName}.`,
     type: 'submission',
     read: false,
     createdAt: serverTimestamp(),
@@ -795,8 +841,16 @@ export async function submitComplaintToFirestore(params: {
     wardId: params.wardId,
     locationMethod: params.locationMethod,
     locationConfirmedAt: params.locationConfirmedAt,
-    assignedDepartmentId: params.aiPrediction.recommendedDepartmentId,
+    assignedDepartmentId,
     aiPrediction: params.aiPrediction,
+    aiPredictedCategory: params.aiPrediction.predictedCategory,
+    aiPredictedSubCategory: params.aiPrediction.predictedSubCategory ?? undefined,
+    aiPredictionConfidence:
+      typeof params.aiPrediction.confidence === 'number'
+        ? params.aiPrediction.confidence
+        : undefined,
+    aiPredictionSource: params.aiPrediction.predictionSource,
+    citizenConfirmedCategory: params.citizenConfirmedCategory,
     potentialDuplicates: params.duplicates,
     isDemoData: false,
     createdAt: nowIso,

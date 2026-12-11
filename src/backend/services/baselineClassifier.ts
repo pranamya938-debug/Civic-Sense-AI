@@ -147,9 +147,13 @@ export function runBaselineClassifier(
 
   return {
     predictedCategory,
+    predictedSubCategory: null,
+    subCategoryNote: 'Fallback heuristic does not use category_department_mapping.csv subcategories.',
     predictedPriority,
     recommendedDepartmentId: dept.id,
     recommendedDepartmentName: dept.name,
+    confidence: null,
+    predictionSource: 'baseline_heuristic',
     modelSource: 'demonstration-baseline-classifier',
     modelLabel: 'Demonstration Baseline Classifier (Rule + Lexical Heuristic)',
     matchedKeywords: bestMatches,

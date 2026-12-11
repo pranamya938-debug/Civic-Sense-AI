@@ -72,9 +72,12 @@ async function fetchScopedMarkersForDuplicateCheck(
       wardId: m.wardId || 'ward_14',
       aiPrediction: {
         predictedCategory: (m.category as CivicCategory) || 'Other Civic Issues',
+        predictedSubCategory: null,
         predictedPriority: m.priority || 'Medium',
         recommendedDepartmentId: 'dept_general',
         recommendedDepartmentName: 'General Municipal Grievance Cell',
+        confidence: null,
+        predictionSource: 'baseline_heuristic',
         modelSource: 'demonstration-baseline-classifier',
         modelLabel: 'Rule + Lexical Baseline',
         matchedKeywords: [],
@@ -103,8 +106,11 @@ aiRoutes.get(
       configured: Boolean(health.configuredUrl),
       configuredUrl: health.configuredUrl ? 'Configured (server-side)' : null,
       pythonServiceReachable: health.pythonServiceReachable,
+      trainedModelReady: health.trainedModelReady,
+      modelLoaded: health.modelLoaded,
+      departmentMappingLoaded: health.departmentMappingLoaded,
       statusLabel: health.pythonServiceReachable ? 'Connected' : 'Disconnected',
-      classificationModeLabel: health.pythonServiceReachable
+      classificationModeLabel: health.trainedModelReady
         ? 'Trained Model'
         : 'Baseline Heuristic',
       geminiVisionConfigured: geminiHealth.configured,
@@ -249,7 +255,8 @@ aiRoutes.post('/analyze', async (req: AuthenticatedRequest, res) => {
 
   const combinedPrediction = {
     ...prediction,
-    predictedCategory: effectiveCategory,
+    predictedCategory: prediction.predictedCategory,
+    selectedCategory: effectiveCategory,
     predictedPriority: effectivePriority,
     recommendedDepartmentId: matchedDept.id,
     recommendedDepartmentName: matchedDept.name,
@@ -291,6 +298,12 @@ aiRoutes.post('/classify', async (req, res) => {
   const result = await mlService.analyzeComplaint({ title, description, category });
   res.json({
     predictedCategory: result.predictedCategory,
+    predictedSubCategory: result.predictedSubCategory ?? null,
+    subCategoryNote: result.subCategoryNote,
+    recommendedDepartmentId: result.recommendedDepartmentId,
+    recommendedDepartmentName: result.recommendedDepartmentName,
+    confidence: result.confidence,
+    predictionSource: result.predictionSource,
     matchedKeywords: result.matchedKeywords,
     explanation: result.explanation,
     modelSource: result.modelSource,
@@ -310,7 +323,10 @@ aiRoutes.post('/priority', async (req, res) => {
   }
   const result = await mlService.analyzeComplaint({ title, description, category });
   res.json({
+    predictedCategory: result.predictedCategory,
     predictedPriority: result.predictedPriority,
+    confidence: result.confidence,
+    predictionSource: result.predictionSource,
     explanation: result.explanation,
     modelSource: result.modelSource,
     modelLabel: result.modelLabel,
@@ -332,6 +348,10 @@ aiRoutes.post('/route', async (req, res) => {
     recommendedDepartmentId: result.recommendedDepartmentId,
     recommendedDepartmentName: result.recommendedDepartmentName,
     predictedCategory: result.predictedCategory,
+    predictedSubCategory: result.predictedSubCategory ?? null,
+    subCategoryNote: result.subCategoryNote,
+    confidence: result.confidence,
+    predictionSource: result.predictionSource,
     modelSource: result.modelSource,
     modelLabel: result.modelLabel,
   });

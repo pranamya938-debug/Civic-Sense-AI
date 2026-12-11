@@ -51,6 +51,8 @@ export type AiModelSource =
   | 'python-fastapi-ml-service'
   | 'demonstration-baseline-classifier';
 
+export type PredictionSource = 'trained_ml_model' | 'baseline_heuristic';
+
 export type AccountStatus =
   | 'active'
   | 'pending_verification'
@@ -141,9 +143,13 @@ export interface CategoryConfig {
 
 export interface AiPredictionResult {
   predictedCategory: CivicCategory;
+  predictedSubCategory?: string | null;
+  subCategoryNote?: string;
   predictedPriority: ComplaintPriority;
   recommendedDepartmentId: string;
   recommendedDepartmentName: string;
+  confidence: number | null;
+  predictionSource: PredictionSource;
   modelSource: AiModelSource;
   modelLabel: string;
   matchedKeywords: string[];
@@ -236,6 +242,10 @@ export interface ComplaintRecord {
   assignedAuthorityName?: string;
   resolutionNotes?: string;
   aiPrediction: AiPredictionResult;
+  aiPredictedCategory?: CivicCategory;
+  aiPredictedSubCategory?: string;
+  aiPredictionConfidence?: number;
+  aiPredictionSource?: PredictionSource;
   aiDetectedCategory?: string;
   aiDetectedProblem?: string;
   aiImageDescription?: string;

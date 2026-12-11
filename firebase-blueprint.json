@@ -167,6 +167,25 @@
         "aiSource": { "type": "string", "maxLength": 80 },
         "aiLabel": { "type": "string", "maxLength": 120 },
         "aiExplanation": { "type": "string", "maxLength": 500 },
+        "aiPredictedCategory": {
+          "type": "string",
+          "enum": [
+            "Garbage and Waste Management",
+            "Road Damage and Potholes",
+            "Water Supply and Leakage",
+            "Drainage and Sewage",
+            "Streetlight Problems",
+            "Sanitation",
+            "Public Infrastructure",
+            "Other Civic Issues"
+          ]
+        },
+        "aiPredictedSubCategory": { "type": "string", "maxLength": 120 },
+        "aiPredictionConfidence": { "type": "number" },
+        "aiPredictionSource": {
+          "type": "string",
+          "enum": ["trained_ml_model", "baseline_heuristic"]
+        },
         "aiDetectedCategory": { "type": "string", "maxLength": 120 },
         "aiDetectedProblem": { "type": "string", "maxLength": 160 },
         "aiImageDescription": { "type": "string", "maxLength": 500 },
